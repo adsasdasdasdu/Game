@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Meadowfall — survive, gather, build</title>
+<meta name="description" content="A top-down survival arena: gather wood, stone and gold, build your camp, hunt wildlife and outlast everyone else.">
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='42' fill='%23e8b98e' stroke='%233d3226' stroke-width='8'/></svg>">
+</head>
+<body>
+
+<canvas id="game"></canvas>
+
+<!-- ============================ HUD ============================ -->
+<div id="hud" class="hidden">
+
+  <div id="topLeft">
+    <div id="resources">
+      <div class="resBox"><i class="res wood"></i><span id="wood">0</span></div>
+      <div class="resBox"><i class="res stone"></i><span id="stone">0</span></div>
+      <div class="resBox"><i class="res gold"></i><span id="gold">0</span></div>
+      <div class="resBox"><i class="res food"></i><span id="food">0</span></div>
+    </div>
+    <div id="healthWrap">
+      <div id="healthBar"><div id="healthFill"></div></div>
+      <span id="healthText">100 / 100</span>
+    </div>
+  </div>
+
+  <div id="topCenter">
+    <div id="ageBar"><div id="ageFill"></div><span id="ageText">AGE 1</span></div>
+    <div id="scoreLine">Score <b id="scoreVal">0</b> <span id="clock">☀️ Day</span></div>
+  </div>
+
+  <div id="topRight">
+    <div class="panelTitle">Leaderboard</div>
+    <ol id="leaderboard"></ol>
+    <div id="hudButtons">
+      <button id="storeBtn" title="Hat store (H)">🎩</button>
+      <button id="mapBtn" title="Toggle map (M)">🗺️</button>
+      <button id="soundBtn" title="Sound">🔊</button>
+    </div>
+  </div>
+
+  <div id="bottomBar">
+    <div id="hintBar">
+      <span><b>WASD</b> move</span>
+      <span><b>Click</b> / <b>Space</b> attack</span>
+      <span><b>1–9</b> items</span>
+      <span><b>E</b> auto-attack</span>
+      <span><b>H</b> store</span>
+    </div>
+    <div id="hotbar"></div>
+  </div>
+</div>
+
+<!-- ========================== UPGRADES ========================= -->
+<div id="upgrades" class="hidden overlay">
+  <div class="upBox">
+    <div class="upTitle">Choose an upgrade — <span id="upgradeAge">AGE 2</span></div>
+    <div id="upgradeList"></div>
+  </div>
+</div>
+
+<!-- ============================ MENU =========================== -->
+<div id="menu">
+  <div class="menuInner">
+    <h1 class="logo">MEADOW<span>FALL</span></h1>
+    <p class="tagline">Gather. Build. Outlast.</p>
+
+    <canvas id="menuPreview" width="140" height="140"></canvas>
+
+    <input id="nameInput" maxlength="14" placeholder="Enter your name" autocomplete="off">
+    <button id="playBtn" class="bigBtn">PLAY</button>
+    <button id="menuStoreBtn" class="ghostBtn">🎩 Hat Store</button>
+
+    <div class="howto">
+      <div class="howCol">
+        <h3>Controls</h3>
+        <p><b>WASD</b> / arrows — move</p>
+        <p><b>Mouse</b> — aim</p>
+        <p><b>Left click</b> or <b>Space</b> — swing / place</p>
+        <p><b>1–9</b> — pick weapon or building</p>
+        <p><b>E</b> auto-attack · <b>H</b> store · <b>M</b> map</p>
+      </div>
+      <div class="howCol">
+        <h3>How to play</h3>
+        <p>Hit trees, rocks and gold veins to stock up.</p>
+        <p>Spend resources on walls, spikes and windmills — windmills earn points while they stand.</p>
+        <p>Every age grants an upgrade: better weapons, buildings or perks.</p>
+        <p>Watch out for hogs, wolves and bears — and for everyone else on the map.</p>
+      </div>
+    </div>
+    <p class="fineprint">An original survival arena built with canvas. All artwork is drawn in code.</p>
+  </div>
+</div>
+
+<!-- =========================== STORE =========================== -->
+<div id="store" class="hidden overlay">
+  <div class="storeBox">
+    <div class="storeHead">
+      <h2>Hat Store</h2>
+      <div class="storeBal"><i class="res gold"></i><span id="storeGold">0</span></div>
+      <button id="closeStore">✕</button>
+    </div>
+    <div id="storeGrid"></div>
+    <p class="storeNote">Gold is banked between runs. Hats change how you play — speed, armour, damage and more.</p>
+  </div>
+</div>
+
+<!-- =========================== DEATH =========================== -->
+<div id="death" class="hidden overlay">
+  <div class="deathBox">
+    <h2>You fell</h2>
+    <p id="deathBy">—</p>
+    <div class="deathStats">
+      <div><span id="deathScore">0</span><label>Score</label></div>
+      <div><span id="deathAge">1</span><label>Age</label></div>
+      <div><span id="deathKills">0</span><label>Kills</label></div>
+      <div><span id="deathBest">0</span><label>Best</label></div>
+    </div>
+    <button id="respawnBtn" class="bigBtn">PLAY AGAIN</button>
+    <button id="menuBtn" class="ghostBtn">Main menu</button>
+  </div>
+</div>
+
+<div id="toasts"></div>
+
+<script src="js/util.js"></script>
+<script src="js/defs.js"></script>
+<script src="js/sound.js"></script>
+<script src="js/world.js"></script>
+<script src="js/entities.js"></script>
+<script src="js/render.js"></script>
+<script src="js/ai.js"></script>
+<script src="js/game.js"></script>
+<script src="js/ui.js"></script>
+<script>
+  window.addEventListener('load', () => Game.init());
+</script>
+</body>
+</html>
