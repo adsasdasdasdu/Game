@@ -84,3 +84,20 @@ world, the hotbar icons, the upgrade cards and the store previews, so
 everything stays visually consistent for free.
 
 Everything here — artwork, names, creatures and balance — is original.
+
+---
+
+# Halo Hop
+
+A one-thumb arcade game built for phones, in **`halohop.html`**: a single file
+with no dependencies. Open it in any mobile browser.
+
+Your spark races around two rings. **Tap anywhere to hop between the inner and
+outer ring.** Dodge the coral thorns, grab the mint gems, and survive as long
+as you can. The spin speeds up every 20 points.
+
+- **Close calls:** hop away from a thorn at the last moment for a bonus point.
+- **Movers:** from 15 points on, some thorns slide between the rings. Time your lane.
+- **Gems:** they're banked between runs and unlock six trail skins (Ember → Prism).
+- Best score, gems and skins are saved in the browser. Sound and haptics are
+  synthesised (WebAudio / vibration). Space or the arrow keys work on desktop.

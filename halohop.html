@@ -1,0 +1,635 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Halo Hop</title>
+<meta name="theme-color" content="#140f33">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@500&family=Unbounded:wght@600;800&display=swap">
+<style>
+:root{
+  color-scheme: dark;
+  --ground:#140f33; --card:#1f1852; --ink:#efeaff; --ink-dim:#a79fd6;
+  --peach:#ffb38a; --peach-deep:#c96f55; --coral:#ff5470; --mint:#7ef0c9; --gold:#ffd66b;
+  --display:"Unbounded","Arial Black",system-ui,sans-serif;
+  --mono:"DM Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0;background:var(--ground);color:var(--ink);overflow:hidden;overscroll-behavior:none;
+  -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;touch-action:none}
+body{font:500 14px/1.4 var(--mono)}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+button{font:inherit;color:inherit;-webkit-tap-highlight-color:transparent}
+
+/* ---------- corner HUD ---------- */
+.hud-btn{position:fixed;z-index:8;top:calc(env(safe-area-inset-top,0px) + 12px);height:40px;border-radius:999px;border:0;
+  background:rgba(239,234,255,.08);display:flex;align-items:center;gap:8px;padding:0 14px;cursor:pointer}
+.hud-btn:focus-visible,.btn:focus-visible,.skin:focus-visible{outline:3px solid var(--mint);outline-offset:3px}
+#muteBtn{left:16px;width:40px;padding:0;justify-content:center}
+#muteBtn svg{width:20px;height:20px;fill:none;stroke:var(--ink);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#muteBtn .x{display:none}
+#muteBtn.off .wave{display:none}
+#muteBtn.off .x{display:inline}
+#gemBtn{right:16px;font:600 15px var(--display);font-variant-numeric:tabular-nums}
+#gemBtn.bump{animation:bump .3s ease-out}
+body.playing #gemBtn{pointer-events:none;background:transparent}
+.gem-glyph{display:inline-block;width:.6em;height:.6em;background:var(--mint);transform:rotate(45deg);border-radius:2px;flex:none}
+@keyframes bump{40%{transform:scale(1.18)}}
+
+/* ---------- screens around the ring ---------- */
+.screen{position:fixed;inset:0;z-index:5}
+.screen .top,.screen .bottom{position:absolute;left:16px;right:16px;display:flex;flex-direction:column;align-items:center;text-align:center;box-sizing:border-box}
+.screen .top{top:0;height:var(--ring-top,30vh);justify-content:flex-end;gap:10px;padding-top:calc(env(safe-area-inset-top,0px) + 60px);padding-bottom:6px}
+.screen .bottom{top:var(--ring-bottom,70vh);bottom:0;justify-content:flex-start;gap:12px;padding-top:4px;padding-bottom:env(safe-area-inset-bottom,0px)}
+.logo{font:800 clamp(34px,10.5vw,64px)/.95 var(--display);letter-spacing:-.02em;margin:0;color:var(--peach);
+  text-shadow:0 .07em 0 var(--coral);text-transform:uppercase;text-wrap:balance}
+.tag{margin:0;color:var(--ink-dim);max-width:30ch;line-height:1.5;text-wrap:balance}
+.hint{margin:0;color:var(--ink-dim);font-size:12px;letter-spacing:.08em;text-transform:uppercase}
+@media (max-height:620px){.tag{display:none}.screen .top{padding-top:calc(env(safe-area-inset-top,0px) + 12px)}}
+
+.btn{font:800 13px var(--display);text-transform:uppercase;letter-spacing:.06em;border:0;border-radius:999px;cursor:pointer}
+.btn.primary{background:var(--peach);color:var(--ground);font-size:20px;padding:16px 52px;box-shadow:0 5px 0 var(--peach-deep),0 12px 30px rgba(255,120,90,.25);transition:transform .08s,box-shadow .08s}
+.btn.primary:active{transform:translateY(3px);box-shadow:0 2px 0 var(--peach-deep)}
+.btn.ghost{background:transparent;color:var(--ink);border:2px solid rgba(239,234,255,.22);padding:12px 22px}
+#playBtn{animation:breathe 1.8s ease-in-out infinite}
+@keyframes breathe{50%{transform:scale(1.05)}}
+
+/* ---------- game over card ---------- */
+#over{display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;background:rgba(12,8,34,.55)}
+.card{width:min(340px,100%);max-height:100%;overflow:auto;box-sizing:border-box;background:var(--card);border-radius:28px;padding:24px 22px 18px;
+  display:flex;flex-direction:column;align-items:center;gap:16px;text-align:center;box-shadow:0 30px 80px rgba(0,0,0,.45);animation:rise .35s cubic-bezier(.2,1.4,.4,1)}
+@keyframes rise{from{transform:translateY(24px) scale(.96)}}
+.kicker{margin:0;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-dim)}
+.kicker.best{color:var(--gold)}
+.big-score{margin:-6px 0 0;font:800 72px/1 var(--display);font-variant-numeric:tabular-nums}
+.stats{display:flex;gap:32px}
+.stats div{display:flex;flex-direction:column;gap:2px}
+.stats span{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-dim)}
+.stats b{font:600 22px var(--display);font-variant-numeric:tabular-nums;display:flex;align-items:center;gap:8px;justify-content:center}
+.unlock{width:100%;display:flex;flex-direction:column;gap:8px;padding:12px 14px;border-radius:16px;background:rgba(239,234,255,.05);box-sizing:border-box}
+.unlock-top{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:12px}
+.unlock-top .nm{display:flex;align-items:center;gap:8px}
+.unlock-top .ct{color:var(--ink-dim);font-variant-numeric:tabular-nums}
+.bar{height:8px;border-radius:99px;background:rgba(239,234,255,.1);overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--mint),#d2fff0);border-radius:99px;transition:width .7s cubic-bezier(.2,.8,.2,1)}
+.row{display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap}
+.dot{width:14px;height:14px;border-radius:50%;background:var(--c);box-shadow:0 0 10px var(--c);flex:none}
+.dot.prism,.sw.prism{background:conic-gradient(#ff7a8a,#ffd66b,#7ef0c9,#5fd4ff,#c8a6ff,#ff7a8a);--c:#fff}
+
+/* ---------- pause ---------- */
+#pause{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:rgba(12,8,34,.6);text-align:center}
+#pause h2{margin:0;font:800 32px var(--display);text-transform:uppercase}
+
+/* ---------- skins sheet ---------- */
+.sheet{position:fixed;inset:0;z-index:10;background:rgba(10,7,30,.72);display:flex;align-items:flex-end;justify-content:center;
+  padding:16px;padding-bottom:calc(16px + env(safe-area-inset-bottom,0px));box-sizing:border-box}
+.sheet .card{width:min(440px,100%);align-items:stretch;text-align:left}
+.sheet header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.sheet h2{margin:0;font:800 22px var(--display);text-transform:uppercase}
+.sheet .bank{display:flex;align-items:center;gap:8px;font:600 15px var(--display)}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.skin{background:rgba(239,234,255,.05);border:2px solid transparent;border-radius:18px;padding:14px 6px 12px;cursor:pointer;
+  display:flex;flex-direction:column;align-items:center;gap:8px;font-size:12px}
+.skin.on{border-color:var(--mint);background:rgba(126,240,201,.08)}
+.skin .sw{width:38px;height:38px;border-radius:50%;background:var(--c);box-shadow:0 0 18px var(--c)}
+.skin.locked .sw{opacity:.45;box-shadow:none}
+.skin .nm{font:600 12px var(--display)}
+.skin .st{color:var(--ink-dim);display:flex;align-items:center;gap:6px;font-size:11px}
+.skin.nope{animation:nope .35s}
+@keyframes nope{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+#skinMsg{margin:0;min-height:1.4em;color:var(--ink-dim);font-size:12px;text-align:center}
+
+@media (prefers-reduced-motion:reduce){#playBtn,.card,#gemBtn.bump,.skin.nope{animation:none}}
+</style>
+</head>
+<body>
+<canvas id="cv" aria-label="Halo Hop playfield"></canvas>
+
+<button id="muteBtn" class="hud-btn" type="button" aria-label="Toggle sound">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="wave" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/><path class="x" d="M17 9l5 6M22 9l-5 6"/></svg>
+</button>
+<button id="gemBtn" class="hud-btn" type="button" aria-label="Gems — open skins"><i class="gem-glyph"></i><span id="gemCount">0</span></button>
+
+<section id="title" class="screen">
+  <div class="top">
+    <h1 class="logo">Halo Hop</h1>
+    <p class="tag">Tap to jump between rings. Dodge the thorns, grab the gems, don't stop.</p>
+  </div>
+  <div class="bottom">
+    <button id="playBtn" class="btn primary" type="button">Play</button>
+    <p class="hint">Tap anywhere · Space on desktop</p>
+  </div>
+</section>
+
+<section id="over" class="screen" hidden>
+  <div class="card" role="dialog" aria-labelledby="overLabel">
+    <p class="kicker" id="overLabel">Run over</p>
+    <p class="big-score" id="oScore">0</p>
+    <div class="stats">
+      <div><span>Best</span><b id="oBest">0</b></div>
+      <div><span>Gems</span><b><i class="gem-glyph"></i><span id="oGems">+0</span></b></div>
+    </div>
+    <div class="unlock">
+      <div class="unlock-top"><span class="nm"><i class="dot" id="uDot"></i><span id="uName">Seafoam</span></span><span class="ct" id="uCount">0 / 25</span></div>
+      <div class="bar"><i id="uBar"></i></div>
+    </div>
+    <div class="row">
+      <button id="retryBtn" class="btn primary" type="button">Retry</button>
+      <button id="skinsBtn" class="btn ghost" type="button">Skins</button>
+    </div>
+    <p class="hint">or tap anywhere</p>
+  </div>
+</section>
+
+<section id="pause" class="screen" hidden>
+  <h2>Paused</h2>
+  <p class="hint">Tap to keep going</p>
+</section>
+
+<section id="skins" class="sheet" hidden>
+  <div class="card" role="dialog" aria-labelledby="skinsTitle">
+    <header>
+      <h2 id="skinsTitle">Skins</h2>
+      <span class="bank"><i class="gem-glyph"></i><span id="sheetGems">0</span></span>
+      <button id="closeSkins" class="btn ghost" type="button">Done</button>
+    </header>
+    <div class="grid" id="skinGrid"></div>
+    <p id="skinMsg"></p>
+  </div>
+</section>
+
+<script>
+(() => {
+'use strict';
+const TAU = Math.PI * 2;
+const lerp = (a, b, t) => a + (b - a) * t;
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const rand = (a, b) => a + Math.random() * (b - a);
+const smooth = t => t * t * (3 - 2 * t);
+const easeBack = t => { const c = 1.9; return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); };
+const reduced = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+const $ = id => document.getElementById(id);
+
+const cv = $('cv'), ctx = cv.getContext('2d');
+const titleEl = $('title'), overEl = $('over'), pauseEl = $('pause'), sheetEl = $('skins');
+
+const COL = { ground:'#140f33', ink:'#efeaff', dim:'#a79fd6', coral:'#ff5470', coralDeep:'#7a1742', mint:'#7ef0c9', gold:'#ffd66b' };
+const STAGES = ['#8b7cff', '#5fd4ff', '#7ef0c9', '#ffd66b', '#ff8ad8', '#ff7a59'];
+function hexA(hex, a) { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; }
+
+/* ---------------- saved progress ---------------- */
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('halohop.' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem('halohop.' + k, JSON.stringify(v)); } catch (e) {} }
+};
+const SKINS = [
+  { id:'ember', name:'Ember',   cost:0,   core:'#ffb38a', trail:['#ffb38a'] },
+  { id:'mint',  name:'Seafoam', cost:25,  core:'#7ef0c9', trail:['#7ef0c9'] },
+  { id:'lilac', name:'Lilac',   cost:45,  core:'#c8a6ff', trail:['#c8a6ff', '#8b7cff'] },
+  { id:'sun',   name:'Sunspot', cost:70,  core:'#ffd66b', trail:['#ffd66b', '#ff9f5a'] },
+  { id:'frost', name:'Frost',   cost:100, core:'#eaf7ff', trail:['#9fd8ff', '#eaf7ff'] },
+  { id:'prism', name:'Prism',   cost:160, core:'#ffffff', trail:null }
+];
+let best = store.get('best', 0) | 0;
+let bank = store.get('gems', 0) | 0;
+let owned = store.get('owned', ['ember']); if (!Array.isArray(owned)) owned = ['ember'];
+let skinId = store.get('skin', 'ember');
+let muted = !!store.get('muted', false);
+const skin = () => SKINS.find(s => s.id === skinId) || SKINS[0];
+
+/* ---------------- sizing ---------------- */
+let W, H, CX, CY, RO, RI, PRAD, TR, GR;
+const glowCache = new Map();
+function resize() {
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  W = window.innerWidth; H = window.innerHeight;
+  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  CX = W / 2; CY = H / 2;
+  RO = Math.max(80, Math.min(W * 0.42, H * 0.28)); RI = RO * 0.66;
+  PRAD = RO * 0.055; TR = RO * 0.062; GR = RO * 0.048;
+  const rs = document.documentElement.style;
+  rs.setProperty('--ring-top', Math.max(0, CY - RO - 16) + 'px');
+  rs.setProperty('--ring-bottom', (CY + RO + 16) + 'px');
+}
+function glow(color) {
+  let c = glowCache.get(color); if (c) return c;
+  const s = 128; c = document.createElement('canvas'); c.width = c.height = s;
+  const g = c.getContext('2d'), gr = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
+  gr.addColorStop(0, hexA(color, 0.6)); gr.addColorStop(0.35, hexA(color, 0.18)); gr.addColorStop(1, hexA(color, 0));
+  g.fillStyle = gr; g.fillRect(0, 0, s, s); glowCache.set(color, c); return c;
+}
+function drawGlow(color, x, y, r, a) {
+  const prev = ctx.globalAlpha; ctx.globalAlpha = prev * a;
+  ctx.drawImage(glow(color), x - r, y - r, r * 2, r * 2); ctx.globalAlpha = prev;
+}
+
+/* ---------------- sound + haptics ---------------- */
+let ac = null;
+function initAudio() {
+  if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { ac = null; } }
+  if (ac && ac.state === 'suspended') ac.resume().catch(() => {});
+}
+function tone(freq, dur, type, vol, slideTo, delay) {
+  if (!ac || muted) return;
+  const t0 = ac.currentTime + (delay || 0), o = ac.createOscillator(), g = ac.createGain();
+  o.type = type || 'sine'; o.frequency.setValueAtTime(freq, t0);
+  if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t0 + dur);
+  g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(vol || 0.1, t0 + 0.008);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  o.connect(g); g.connect(ac.destination); o.start(t0); o.stop(t0 + dur + 0.03);
+}
+const SCALE = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
+const sfx = {
+  flip(l) { tone(l ? 523 : 392, 0.08, 'triangle', 0.07); },
+  gem(n) { const f = 880 * Math.pow(2, SCALE[Math.min(n, SCALE.length - 1)] / 12); tone(f, 0.15, 'sine', 0.09); tone(f * 2, 0.08, 'sine', 0.03, 0, 0.02); },
+  close() { tone(1320, 0.06, 'square', 0.03); tone(1760, 0.09, 'square', 0.03, 0, 0.05); },
+  stage() { tone(523, 0.12, 'triangle', 0.08); tone(659, 0.12, 'triangle', 0.08, 0, 0.1); tone(784, 0.22, 'triangle', 0.08, 0, 0.2); },
+  die() { tone(300, 0.55, 'sawtooth', 0.08, 60); tone(90, 0.4, 'sine', 0.18, 40); },
+  buy() { tone(660, 0.1, 'triangle', 0.08); tone(990, 0.2, 'triangle', 0.08, 0, 0.08); },
+  deny() { tone(180, 0.15, 'square', 0.04); }
+};
+function buzz(p) { try { if (navigator.vibrate) navigator.vibrate(p); } catch (e) {} }
+
+/* ---------------- game state ---------------- */
+let state = 'title', paused = false;
+let T = 0, omega = 1.85, score = 0, runGems = 0, gemChain = 0, stage = 0, spawnAt = 0;
+let objs = [], parts = [], texts = [], trail = [];
+const P = { a: -Math.PI / 2, lane: 1, from: 1, fp: 1 };
+let shake = 0, flash = 0, pulse = 0, scorePop = 0, deadT = 0, overAt = 0, newBest = false, hadFlip = false, attractT = 1, fillStagger = false;
+
+const laneR = l => l ? RO : RI;
+const playerR = () => lerp(laneR(P.from), laneR(P.lane), smooth(clamp(P.fp, 0, 1)));
+const baseOmega = () => 1.85 + 2.2 * (1 - Math.exp(-score / 50));
+const objR = o => o.type === 'mover' ? lerp(RI, RO, 0.5 - 0.5 * Math.cos(o.ph + T * o.sp)) : laneR(o.lane);
+const popScale = o => { const k = clamp((T - o.born) / 0.35, 0, 1); return k <= 0 ? 0 : easeBack(k); };
+
+function flip(quiet) {
+  const settled = P.fp >= 1, leaving = P.lane;
+  if (settled) { P.from = P.lane; P.lane ^= 1; P.fp = 0; }
+  else { const f = P.from; P.from = P.lane; P.lane = f; P.fp = 1 - P.fp; }
+  if (quiet) return;
+  sfx.flip(P.lane);
+  hadFlip = true;
+  if (settled) {
+    // leaving a lane right before a thorn = close call, paid out once it's safely behind you
+    const win = omega * 0.14 + 0.12;
+    for (const o of objs) {
+      if (o.type !== 'thorn' || o.passed || o.lane !== leaving) continue;
+      const da = o.a - P.a; if (da > 0 && da < win) o.close = true;
+    }
+  }
+}
+
+/* ---------------- level generation ---------------- */
+function add(type, a, lane, extra) {
+  objs.push(Object.assign({ type, a, lane, born: T + (fillStagger ? (a - P.a) * 0.07 : 0), passed: false, close: false, taken: false, ph: 0, sp: 0 }, extra));
+}
+const rl = () => Math.random() < 0.5 ? 0 : 1;
+function pick(w) { let s = 0; for (const k in w) s += w[k]; let r = Math.random() * s; for (const k in w) { r -= w[k]; if (r <= 0) return k; } return 'single'; }
+function spawnPattern() {
+  const d = Math.min(1, score / 90);
+  const g = Math.max(0.42, omega * 0.36 * 1.12);  // smallest angle between hazards on opposite lanes
+  const a = spawnAt;
+  let l = rl(), len = 0;
+  switch (pick({ single: 3, pair: 2, gems: 2.2, zig: 1 + 3 * d, bait: 1 + 2 * d, wall: 0.8 + d, mover: score >= 15 ? 1 + 2 * d : 0 })) {
+    case 'single': add('thorn', a, l); if (Math.random() < 0.5) add('gem', a, l ^ 1); break;
+    case 'pair': add('thorn', a, l); add('thorn', a + 0.24, l); add('gem', a + 0.12, l ^ 1); len = 0.24; break;
+    case 'gems': for (let i = 0; i < 4; i++) add('gem', a + i * 0.16, l); add('thorn', a + 0.24, l ^ 1); len = 0.48; break;
+    case 'zig': {
+      const n = 2 + Math.floor(Math.random() * (1 + d * 3));
+      for (let i = 0; i < n; i++) {
+        add('thorn', a + i * g, l);
+        if (i < n - 1 && Math.random() < 0.5) add('gem', a + i * g + g * 0.35, l ^ 1);
+        l ^= 1;
+      }
+      len = (n - 1) * g; break;
+    }
+    case 'bait': add('gem', a, l); add('thorn', a + g * 1.1, l); add('gem', a + g * 1.1, l ^ 1); len = g * 1.1; break;
+    case 'wall': for (let i = 0; i < 4; i++) add('thorn', a + i * 0.2, l); add('gem', a + 0.2, l ^ 1); add('gem', a + 0.4, l ^ 1); len = 0.6; break;
+    case 'mover': add('mover', a, 0, { ph: Math.random() * TAU, sp: 2.6 + d * 1.4 }); break;
+  }
+  spawnAt = a + len + Math.max(g * 1.35, lerp(1.25, 0.62, d) * rand(0.85, 1.2));
+}
+
+/* ---------------- effects ---------------- */
+function burst(x, y, color, n, spd) {
+  const k = RO / 160;
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * TAU, s = spd * k * (0.3 + Math.random() * 0.7);
+    parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 0, max: rand(0.35, 0.85), size: rand(1.5, 3.5) * k, color });
+  }
+}
+function popText(x, y, text, color, size) { texts.push({ x, y, text, color, size: size || 1, life: 0, max: 0.9 }); }
+const gemCount = $('gemCount'), gemBtn = $('gemBtn');
+function updateGemHud(bump) {
+  gemCount.textContent = bank + (state === 'play' ? runGems : 0);
+  if (bump && !reduced) { gemBtn.classList.remove('bump'); void gemBtn.offsetWidth; gemBtn.classList.add('bump'); }
+}
+
+/* ---------------- flow ---------------- */
+function reset() {
+  T = 0; P.a = -Math.PI / 2; P.lane = 1; P.from = 1; P.fp = 1;
+  score = 0; runGems = 0; gemChain = 0; stage = 0; omega = 1.85;
+  objs = []; trail.length = 0; texts.length = 0; hadFlip = false; newBest = false; scorePop = 0;
+  spawnAt = P.a + 1.9;
+  fillStagger = true; while (spawnAt < P.a + Math.PI * 1.45) spawnPattern(); fillStagger = false;
+}
+function startRun() {
+  initAudio();
+  reset(); state = 'play'; paused = false;
+  titleEl.hidden = overEl.hidden = pauseEl.hidden = sheetEl.hidden = true;
+  document.body.classList.add('playing');
+  if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  updateGemHud();
+}
+function die(px, py) {
+  state = 'dying'; deadT = 0;
+  shake = reduced ? 0 : 16; flash = 0.5;
+  burst(px, py, skin().core, 30, 260); burst(px, py, COL.coral, 18, 200);
+  sfx.die(); buzz([30, 40, 90]);
+  bank += runGems; store.set('gems', bank);
+  newBest = score > best; if (newBest) { best = score; store.set('best', best); }
+  updateGemHud();
+}
+function showOver() {
+  state = 'over'; overAt = performance.now();
+  document.body.classList.remove('playing');
+  const lbl = $('overLabel');
+  lbl.textContent = newBest && score > 0 ? 'New best!' : 'Run over';
+  lbl.classList.toggle('best', newBest && score > 0);
+  $('oScore').textContent = score; $('oBest').textContent = best; $('oGems').textContent = '+' + runGems;
+  $('uBar').style.width = '0';
+  overEl.hidden = false;
+  requestAnimationFrame(updateUnlock);
+}
+function nextSkin() { return SKINS.filter(s => !owned.includes(s.id)).sort((a, b) => a.cost - b.cost)[0]; }
+function updateUnlock() {
+  const n = nextSkin(), dot = $('uDot');
+  if (!n) { $('uName').textContent = 'Every skin unlocked'; $('uCount').textContent = ''; $('uBar').style.width = '100%'; dot.hidden = true; return; }
+  dot.hidden = false; dot.style.setProperty('--c', n.core); dot.classList.toggle('prism', n.id === 'prism');
+  $('uName').textContent = bank >= n.cost ? n.name + ' — ready to unlock' : 'Next: ' + n.name;
+  $('uCount').textContent = Math.min(bank, n.cost) + ' / ' + n.cost;
+  $('uBar').style.width = Math.min(100, bank / n.cost * 100) + '%';
+}
+function tryRetry() { if (performance.now() - overAt < 450) return; startRun(); }
+function pause() { if (state === 'play' && !paused) { paused = true; pauseEl.hidden = false; } }
+function resume() { paused = false; pauseEl.hidden = true; }
+
+/* ---------------- skins sheet ---------------- */
+const grid = $('skinGrid'), skinMsg = $('skinMsg');
+function renderSkins() {
+  grid.textContent = '';
+  for (const s of SKINS) {
+    const has = owned.includes(s.id), on = s.id === skinId;
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'skin' + (on ? ' on' : '') + (has ? '' : ' locked');
+    b.innerHTML = `<span class="sw${s.id === 'prism' ? ' prism' : ''}" style="--c:${s.core}"></span><span class="nm">${s.name}</span>` +
+      `<span class="st">${on ? 'Equipped' : has ? 'Equip' : '<i class="gem-glyph"></i>' + s.cost}</span>`;
+    b.addEventListener('click', () => chooseSkin(s, b));
+    grid.appendChild(b);
+  }
+  $('sheetGems').textContent = bank;
+}
+function chooseSkin(s, b) {
+  initAudio();
+  if (owned.includes(s.id)) { skinId = s.id; store.set('skin', skinId); sfx.flip(1); skinMsg.textContent = s.name + ' equipped'; }
+  else if (bank >= s.cost) {
+    bank -= s.cost; owned.push(s.id); skinId = s.id;
+    store.set('gems', bank); store.set('owned', owned); store.set('skin', skinId);
+    sfx.buy(); buzz(20); skinMsg.textContent = s.name + ' unlocked and equipped';
+  } else {
+    sfx.deny(); skinMsg.textContent = `${s.cost - bank} more gems to unlock ${s.name}`;
+    b.classList.remove('nope'); void b.offsetWidth; b.classList.add('nope'); return;
+  }
+  renderSkins(); updateGemHud(); if (state === 'over') updateUnlock();
+}
+function openSkins() { if (state === 'play' || state === 'dying') return; skinMsg.textContent = 'Gems you grab during runs are saved here.'; renderSkins(); sheetEl.hidden = false; }
+function closeSkins() { sheetEl.hidden = true; overAt = Math.min(overAt, performance.now() - 450); }
+
+/* ---------------- update ---------------- */
+function updatePlay(dt) {
+  omega = lerp(omega, baseOmega(), Math.min(1, dt * 2));
+  P.a += omega * dt; P.fp = Math.min(1, P.fp + dt / 0.1);
+  while (spawnAt < P.a + Math.PI * 1.45) spawnPattern();
+
+  const r = playerR(), px = CX + Math.cos(P.a) * r, py = CY + Math.sin(P.a) * r;
+  const hitD = PRAD * 0.8 + TR * 0.72, passA = hitD / RI + 0.04;
+  for (const o of objs) {
+    if (o.taken) continue;
+    const orr = objR(o), ox = CX + Math.cos(o.a) * orr, oy = CY + Math.sin(o.a) * orr;
+    const dx = ox - px, dy = oy - py, d2 = dx * dx + dy * dy;
+    if (o.type === 'gem') {
+      if (d2 < (PRAD + GR * 1.5) ** 2) {
+        o.taken = true; runGems++; gemChain++;
+        sfx.gem(gemChain - 1); burst(ox, oy, COL.mint, 10, 120); popText(ox, oy - PRAD * 2, '+1', COL.mint, 0.8); updateGemHud(true);
+      } else if (!o.passed && o.a < P.a - passA) { o.passed = true; gemChain = 0; }
+      continue;
+    }
+    if (!o.passed && d2 < hitD * hitD) { die(px, py); return; }
+    if (!o.passed && o.a < P.a - passA) {
+      o.passed = true; score++; scorePop = 1;
+      if (o.close) {
+        score++; sfx.close(); buzz(8);
+        popText(px, py - PRAD * 2.6, 'CLOSE +1', COL.gold, 1); burst(px, py, '#ffffff', 6, 90);
+      }
+      const st = Math.floor(score / 20);
+      if (st > stage) {
+        stage = st; pulse = 1; sfx.stage(); buzz(15);
+        popText(CX, CY + RI * 0.62, 'SPEED UP', STAGES[stage % STAGES.length], 1.1);
+      }
+    }
+  }
+  objs = objs.filter(o => !o.taken && o.a > P.a - 0.6);
+}
+function pushTrail() {
+  const r = playerR(); trail.push({ x: CX + Math.cos(P.a) * r, y: CY + Math.sin(P.a) * r });
+  if (trail.length > 16) trail.shift();
+}
+function update(rdt) {
+  if (state === 'play' && !paused) { T += rdt; updatePlay(rdt); if (state === 'play') pushTrail(); }
+  else if (state === 'dying') { deadT += rdt; T += rdt * 0.15; if (trail.length) trail.shift(); if (deadT > 0.65) showOver(); }
+  else if (state === 'title') {
+    T += rdt; P.a += 1.3 * rdt; P.fp = Math.min(1, P.fp + rdt / 0.1);
+    if ((attractT -= rdt) <= 0) { flip(true); attractT = rand(0.7, 1.9); }
+    pushTrail();
+  }
+  for (const p of parts) { p.life += rdt; p.x += p.vx * rdt; p.y += p.vy * rdt; const k = Math.pow(0.04, rdt); p.vx *= k; p.vy *= k; }
+  parts = parts.filter(p => p.life < p.max);
+  for (const t of texts) { t.life += rdt; t.y -= 38 * rdt; }
+  texts = texts.filter(t => t.life < t.max);
+  const decay = Math.pow(0.02, rdt);
+  shake *= decay; flash *= Math.pow(0.005, rdt); scorePop *= Math.pow(0.002, rdt); pulse = Math.max(0, pulse - rdt * 1.4);
+}
+
+/* ---------------- draw ---------------- */
+const stars = Array.from({ length: 80 }, () => ({ a: Math.random() * TAU, d: Math.sqrt(Math.random()), s: rand(0.6, 1.8), tw: Math.random() * TAU }));
+function circle(x, y, r, fill) { ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fillStyle = fill; ctx.fill(); }
+function trailColor(sk, i) { return sk.trail ? sk.trail[i % sk.trail.length] : `hsl(${(T * 140 + i * 22) % 360} 95% 72%)`; }
+function drawThorn(x, y, s, rot) {
+  drawGlow(COL.coral, x, y, s * 3, 0.55);
+  ctx.beginPath();
+  for (let i = 0; i < 8; i++) {
+    const a = rot + i * Math.PI / 4, rr = i % 2 ? s * 0.5 : s * 1.15;
+    const X = x + Math.cos(a) * rr, Y = y + Math.sin(a) * rr;
+    i ? ctx.lineTo(X, Y) : ctx.moveTo(X, Y);
+  }
+  ctx.closePath(); ctx.fillStyle = COL.coral; ctx.fill();
+  circle(x, y, s * 0.3, COL.coralDeep);
+}
+function drawGem(x, y, s) {
+  drawGlow(COL.mint, x, y, s * 3, 0.5);
+  ctx.beginPath(); ctx.moveTo(x, y - s * 1.25); ctx.lineTo(x + s, y); ctx.lineTo(x, y + s * 1.25); ctx.lineTo(x - s, y); ctx.closePath();
+  ctx.fillStyle = COL.mint; ctx.fill();
+  ctx.beginPath(); ctx.moveTo(x, y - s * 1.25); ctx.lineTo(x + s, y); ctx.lineTo(x, y); ctx.closePath();
+  ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.fill();
+}
+function draw() {
+  const sc = STAGES[stage % STAGES.length];
+  ctx.save();
+  ctx.fillStyle = COL.ground; ctx.fillRect(0, 0, W, H);
+  if (shake > 0.3) ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
+
+  const bg = ctx.createRadialGradient(CX, CY, RI * 0.2, CX, CY, Math.max(W, H) * 0.8);
+  bg.addColorStop(0, hexA(sc, 0.17)); bg.addColorStop(0.45, 'rgba(36,28,92,0.55)'); bg.addColorStop(1, 'rgba(11,8,32,0)');
+  ctx.fillStyle = bg; ctx.fillRect(-20, -20, W + 40, H + 40);
+
+  // drifting starfield
+  const rot = P.a * 0.05, sr = Math.hypot(W, H) * 0.55;
+  for (const s of stars) {
+    const R = sr * s.d, x = CX + Math.cos(s.a - rot) * R, y = CY + Math.sin(s.a - rot) * R;
+    ctx.globalAlpha = 0.25 + 0.35 * (0.5 + 0.5 * Math.sin(T * 2 + s.tw));
+    ctx.fillStyle = COL.ink; ctx.fillRect(x, y, s.s, s.s);
+  }
+  ctx.globalAlpha = 1;
+
+  // the two rings
+  ctx.beginPath(); ctx.arc(CX, CY, RO, 0, TAU); ctx.arc(CX, CY, RI, 0, TAU, true);
+  ctx.fillStyle = hexA(sc, 0.06); ctx.fill();
+  ctx.lineWidth = 2; ctx.strokeStyle = hexA(sc, 0.5);
+  ctx.beginPath(); ctx.arc(CX, CY, RI, 0, TAU); ctx.stroke();
+  ctx.beginPath(); ctx.arc(CX, CY, RO, 0, TAU); ctx.stroke();
+  ctx.strokeStyle = hexA(sc, 0.22); ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  for (let i = 0; i < 48; i++) {
+    const a = i / 48 * TAU, r1 = RO + 7, r2 = RO + (i % 4 ? 10 : 15);
+    ctx.moveTo(CX + Math.cos(a) * r1, CY + Math.sin(a) * r1); ctx.lineTo(CX + Math.cos(a) * r2, CY + Math.sin(a) * r2);
+  }
+  ctx.stroke();
+  if (pulse > 0 && !reduced) {
+    ctx.lineWidth = 3; ctx.strokeStyle = hexA(sc, pulse * 0.7);
+    ctx.beginPath(); ctx.arc(CX, CY, RO + (1 - pulse) * RO * 0.5, 0, TAU); ctx.stroke();
+  }
+
+  // centre readout
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  if (state === 'title') {
+    ctx.fillStyle = COL.dim; ctx.font = `500 ${Math.round(RI * 0.13)}px "DM Mono", monospace`;
+    ctx.fillText('BEST', CX, CY - RI * 0.3);
+    ctx.fillStyle = COL.ink; ctx.font = `800 ${Math.round(RI * 0.5)}px Unbounded, "Arial Black", sans-serif`;
+    ctx.fillText(String(best), CX, CY + RI * 0.06);
+  } else if (state !== 'over') {
+    const s = 1 + scorePop * 0.18;
+    ctx.save(); ctx.translate(CX, CY - RI * 0.06); ctx.scale(s, s);
+    ctx.fillStyle = COL.ink; ctx.font = `800 ${Math.round(RI * (score >= 100 ? 0.46 : 0.6))}px Unbounded, "Arial Black", sans-serif`;
+    ctx.fillText(String(score), 0, 0); ctx.restore();
+    ctx.font = `500 ${Math.round(RI * 0.12)}px "DM Mono", monospace`;
+    if (!hadFlip && T < 5) { ctx.fillStyle = hexA(COL.gold, 0.55 + 0.45 * Math.sin(T * 6)); ctx.fillText('TAP TO FLIP', CX, CY + RI * 0.42); }
+    else { ctx.fillStyle = COL.dim; ctx.fillText('BEST ' + best, CX, CY + RI * 0.42); }
+  }
+
+  // hazards and gems
+  for (const o of objs) {
+    if (o.taken) continue;
+    const k = popScale(o); if (k <= 0) continue;
+    const behind = P.a - o.a;
+    ctx.globalAlpha = behind > 0.25 ? clamp(1 - (behind - 0.25) / 0.3, 0, 1) : 1;
+    const r = objR(o), x = CX + Math.cos(o.a) * r, y = CY + Math.sin(o.a) * r;
+    if (o.type === 'thorn') drawThorn(x, y, TR * k, T * 2 + o.a * 3);
+    else if (o.type === 'gem') drawGem(x, y, GR * k * (1 + 0.08 * Math.sin(T * 6 + o.a * 5)));
+    else {
+      ctx.strokeStyle = hexA(COL.coral, 0.28); ctx.lineWidth = TR * 0.55; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(CX + Math.cos(o.a) * RI, CY + Math.sin(o.a) * RI); ctx.lineTo(CX + Math.cos(o.a) * RO, CY + Math.sin(o.a) * RO); ctx.stroke();
+      drawThorn(x, y, TR * k * 1.1, -T * 4);
+    }
+  }
+  ctx.globalAlpha = 1;
+
+  // player
+  const sk = skin();
+  for (let i = 0; i < trail.length; i++) {
+    const tp = trail[i], k = (i + 1) / trail.length;
+    ctx.globalAlpha = k * 0.45; circle(tp.x, tp.y, PRAD * (0.3 + 0.6 * k), trailColor(sk, i));
+  }
+  ctx.globalAlpha = 1;
+  if (state === 'play' || state === 'title') {
+    const r = playerR(), x = CX + Math.cos(P.a) * r, y = CY + Math.sin(P.a) * r;
+    const squash = 1 + 0.3 * Math.sin(Math.PI * clamp(P.fp, 0, 1));
+    const core = sk.trail ? sk.core : `hsl(${(T * 140) % 360} 95% 80%)`;
+    drawGlow(sk.trail ? sk.core : '#ffffff', x, y, PRAD * 4, 0.8);
+    circle(x, y, PRAD * squash, core);
+    circle(x - PRAD * 0.3, y - PRAD * 0.3, PRAD * 0.32, 'rgba(255,255,255,0.7)');
+  }
+
+  for (const p of parts) { ctx.globalAlpha = 1 - p.life / p.max; circle(p.x, p.y, p.size, p.color); }
+  for (const t of texts) {
+    ctx.globalAlpha = 1 - Math.pow(t.life / t.max, 2);
+    ctx.font = `800 ${Math.round(RO * 0.08 * t.size)}px Unbounded, "Arial Black", sans-serif`;
+    ctx.fillStyle = t.color; ctx.fillText(t.text, t.x, t.y);
+  }
+  ctx.globalAlpha = 1;
+  ctx.restore();
+  if (flash > 0.01) { ctx.fillStyle = `rgba(255,236,230,${flash})`; ctx.fillRect(0, 0, W, H); }
+}
+
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.033, Math.max(0, (now - last) / 1000)); last = now;
+  update(dt); draw();
+  requestAnimationFrame(frame);
+}
+
+/* ---------------- input ---------------- */
+cv.addEventListener('pointerdown', e => {
+  e.preventDefault();
+  if (state !== 'play') return;
+  initAudio();
+  if (paused) { resume(); return; }
+  flip();
+});
+titleEl.addEventListener('pointerdown', e => { if (e.target.closest('button')) return; e.preventDefault(); startRun(); });
+$('playBtn').addEventListener('click', startRun);
+overEl.addEventListener('pointerdown', e => { if (e.target.closest('button')) return; e.preventDefault(); tryRetry(); });
+$('retryBtn').addEventListener('click', tryRetry);
+$('skinsBtn').addEventListener('click', openSkins);
+gemBtn.addEventListener('click', openSkins);
+$('closeSkins').addEventListener('click', closeSkins);
+sheetEl.addEventListener('click', e => { if (e.target === sheetEl) closeSkins(); });
+pauseEl.addEventListener('pointerdown', e => { e.preventDefault(); resume(); });
+const muteBtn = $('muteBtn');
+function syncMute() { muteBtn.classList.toggle('off', muted); muteBtn.setAttribute('aria-label', muted ? 'Turn sound on' : 'Turn sound off'); }
+muteBtn.addEventListener('click', () => { muted = !muted; store.set('muted', muted); syncMute(); initAudio(); });
+
+window.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { if (!sheetEl.hidden) closeSkins(); else pause(); return; }
+  const k = e.code;
+  if (k !== 'Space' && k !== 'Enter' && k !== 'ArrowUp' && k !== 'ArrowDown') return;
+  if ((k === 'Space' || k === 'Enter') && document.activeElement && document.activeElement.tagName === 'BUTTON') return;
+  if (e.repeat || !sheetEl.hidden) return;
+  e.preventDefault(); initAudio();
+  if (state === 'play') { if (paused) resume(); else flip(); }
+  else if (state === 'title') startRun();
+  else if (state === 'over') tryRetry();
+});
+document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+window.addEventListener('blur', pause);
+window.addEventListener('resize', resize);
+
+resize(); syncMute(); updateGemHud();
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
