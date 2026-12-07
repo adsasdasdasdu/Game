@@ -5,6 +5,10 @@ hunt wildlife and outlast fourteen rivals. Pure HTML, CSS and JavaScript —
 **no build step, no dependencies, no image files.** Every tree, animal, hat
 and weapon is drawn at runtime with Canvas 2D paths.
 
+## Also in this repo
+
+**Luckspire** (`luckspire/index.html`) is a mobile aura-rolling game with 218 auras and 30 titles. See `luckspire/README.md`.
+
 ## Play
 
 **`meadowfall.html`** is a standalone single-file build — download that one

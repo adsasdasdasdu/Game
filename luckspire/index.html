@@ -1,0 +1,1361 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0b0f22">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Luckspire — roll for auras</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><defs><radialGradient id='g'><stop offset='0' stop-color='%23fff'/><stop offset='.5' stop-color='%23b57bff'/><stop offset='1' stop-color='%23b57bff' stop-opacity='0'/></radialGradient></defs><circle cx='50' cy='50' r='48' fill='url(%23g)'/></svg>">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#0b0f22;color:#eef1ff;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden;overscroll-behavior:none;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+canvas#bg{position:fixed;inset:0;width:100%;height:100%;display:block}
+button{font:inherit;color:inherit;border:0;cursor:pointer}
+.hidden{display:none!important}
+
+#app{position:fixed;inset:0;display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);pointer-events:none}
+#app>*{pointer-events:auto}
+
+/* top bar */
+#top{display:flex;align-items:center;gap:6px;padding:8px 10px 0}
+.chip{background:rgba(8,10,26,.55);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.12);border-radius:999px;padding:6px 11px;font-size:13px;font-weight:600;white-space:nowrap;display:flex;align-items:center;gap:5px}
+#biomeChip{flex:1;justify-content:center;min-width:0;overflow:hidden;cursor:pointer}
+#biomeChip small{opacity:.7;font-weight:500}
+#luckChip{color:#9dffb1}
+#coinChip{color:#ffd76a}
+
+#stage{flex:1;position:relative;pointer-events:none}
+#nameplate{position:absolute;left:0;right:0;text-align:center;pointer-events:none;text-shadow:0 2px 6px rgba(0,0,0,.8)}
+#ptitle{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;opacity:.95}
+#pname{font-size:18px;font-weight:800}
+#paura{font-size:13px;font-weight:700;margin-top:1px}
+
+#rollBox{position:absolute;left:0;right:0;text-align:center;pointer-events:none;padding:0 12px}
+#rollName{font-size:30px;font-weight:900;letter-spacing:.01em;text-shadow:0 3px 12px rgba(0,0,0,.9);min-height:38px;line-height:1.2;word-break:break-word}
+#rollName.pop{animation:pop .35s ease-out}
+@keyframes pop{0%{transform:scale(1.45)}100%{transform:scale(1)}}
+#rollSub{font-size:13px;font-weight:600;opacity:.92;min-height:18px;text-shadow:0 2px 6px #000}
+#equipNow{pointer-events:auto;margin-top:6px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.25);border-radius:10px;padding:5px 14px;font-size:13px;font-weight:700}
+.new{display:inline-block;background:#ff3d7f;color:#fff;font-size:10px;font-weight:900;border-radius:5px;padding:1px 5px;margin-left:5px;vertical-align:middle;letter-spacing:.05em}
+
+/* controls */
+#controls{padding:0 12px 8px}
+#buffs{display:flex;flex-wrap:wrap;gap:5px;justify-content:center;margin-bottom:7px;min-height:22px}
+.buff{font-size:11px;font-weight:700;background:rgba(8,10,26,.6);border:1px solid rgba(255,255,255,.15);border-radius:999px;padding:3px 8px}
+.row{display:flex;gap:10px;align-items:stretch}
+.side{width:68px;border-radius:18px;background:rgba(10,13,32,.7);border:1px solid rgba(255,255,255,.14);font-size:12px;font-weight:800;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.side span{font-size:20px}
+.side.on{background:linear-gradient(160deg,#3ddc84,#11804a);border-color:#9dffc4;box-shadow:0 0 16px rgba(61,220,132,.5)}
+#rollBtn{flex:1;height:76px;border-radius:22px;background:linear-gradient(160deg,#9b6bff,#5b2fd6 60%,#3a1a9c);border:1px solid rgba(255,255,255,.35);box-shadow:0 6px 22px rgba(120,70,255,.55),inset 0 2px 0 rgba(255,255,255,.3);font-size:26px;font-weight:900;letter-spacing:.12em;display:flex;flex-direction:column;align-items:center;justify-content:center;transition:transform .08s}
+#rollBtn:active{transform:scale(.96)}
+#rollBtn small{font-size:11px;letter-spacing:.04em;font-weight:700;opacity:.85;margin-top:2px}
+#rollBtn.charged{background:linear-gradient(160deg,#ffd34d,#ff8a00 60%,#c24d00);box-shadow:0 6px 26px rgba(255,170,0,.6),inset 0 2px 0 rgba(255,255,255,.35)}
+#rollBtn.busy{filter:saturate(.6) brightness(.85)}
+
+/* tabs */
+#tabs{display:flex;background:rgba(6,8,20,.85);border-top:1px solid rgba(255,255,255,.08);padding-bottom:env(safe-area-inset-bottom);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+#tabs button{flex:1;background:none;padding:8px 0 7px;font-size:11px;font-weight:700;opacity:.6;display:flex;flex-direction:column;align-items:center;gap:1px}
+#tabs button span{font-size:19px}
+#tabs button.act{opacity:1;color:#c9b3ff}
+
+/* sheet */
+#sheet{position:fixed;left:0;right:0;bottom:var(--tabh,60px);top:12%;background:linear-gradient(#141936,#0c1027);border-radius:22px 22px 0 0;border-top:1px solid rgba(255,255,255,.15);box-shadow:0 -10px 40px rgba(0,0,0,.6);display:flex;flex-direction:column;z-index:10;animation:up .22s ease-out}
+@keyframes up{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
+#sheetHead{display:flex;align-items:center;padding:14px 16px 8px}
+#sheetHead h2{margin:0;font-size:20px;flex:1}
+#sheetClose{background:rgba(255,255,255,.1);border-radius:50%;width:34px;height:34px;font-size:18px}
+#sheetBody{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 14px 20px;user-select:none}
+#tabs{position:relative;z-index:11}
+
+.filters{display:flex;gap:6px;overflow-x:auto;padding:2px 0 10px;scrollbar-width:none}
+.filters::-webkit-scrollbar{display:none}
+.filters button{flex:none;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);border-radius:999px;padding:5px 11px;font-size:12px;font-weight:700}
+.filters button.act{background:rgba(181,123,255,.3);border-color:#b57bff}
+.prog{font-size:13px;opacity:.8;margin-bottom:8px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.card{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.09);border-radius:14px;padding:9px;display:flex;gap:9px;align-items:center;text-align:left;width:100%}
+.card.lock{opacity:.55}
+.card.eq{border-color:#b57bff;background:rgba(181,123,255,.14)}
+.orb{flex:none;width:34px;height:34px;border-radius:50%}
+.card .nm{font-size:13px;font-weight:800;line-height:1.15;word-break:break-word}
+.card .rr{font-size:11px;opacity:.75;margin-top:2px}
+.card .ct{font-size:10px;opacity:.6}
+.tierHead{font-size:13px;font-weight:900;letter-spacing:.1em;text-transform:uppercase;margin:14px 2px 7px}
+
+.list{display:flex;flex-direction:column;gap:8px}
+.item{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.09);border-radius:14px;padding:11px 12px;display:flex;align-items:center;gap:11px}
+.item .ic{font-size:26px;width:34px;text-align:center}
+.item .tx{flex:1;min-width:0}
+.item b{font-size:14px;display:block}
+.item small{font-size:12px;opacity:.72;display:block;margin-top:2px;line-height:1.3}
+.buy{background:linear-gradient(160deg,#ffd34d,#e08a00);color:#2a1700;border-radius:11px;padding:8px 11px;font-size:13px;font-weight:900;white-space:nowrap}
+.buy:disabled{background:rgba(255,255,255,.12);color:rgba(255,255,255,.45)}
+.buy.alt{background:linear-gradient(160deg,#9b6bff,#5b2fd6);color:#fff}
+.sec{font-size:13px;font-weight:900;letter-spacing:.1em;text-transform:uppercase;opacity:.7;margin:16px 2px 8px}
+.sec:first-child{margin-top:4px}
+.stat{display:flex;justify-content:space-between;padding:8px 2px;border-bottom:1px solid rgba(255,255,255,.07);font-size:14px}
+.stat span:last-child{font-weight:800}
+.set{display:flex;justify-content:space-between;align-items:center;padding:10px 2px;border-bottom:1px solid rgba(255,255,255,.07);font-size:14px;gap:10px}
+.set select,.set input{background:rgba(255,255,255,.1);color:#fff;border:1px solid rgba(255,255,255,.2);border-radius:9px;padding:6px 8px;font:inherit;font-size:13px;max-width:160px;user-select:text;-webkit-user-select:text}
+.set select option{background:#141936}
+.tog{width:50px;height:28px;border-radius:999px;background:rgba(255,255,255,.18);position:relative;flex:none}
+.tog::after{content:"";position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:left .15s}
+.tog.on{background:#3ddc84}.tog.on::after{left:25px}
+.danger{background:rgba(255,60,90,.18);border:1px solid rgba(255,60,90,.5);color:#ff9cb0;border-radius:11px;padding:10px;width:100%;font-weight:800;margin-top:16px}
+
+/* modal */
+#modal{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:30;display:flex;align-items:center;justify-content:center;padding:20px}
+#modalBox{background:linear-gradient(#1a2044,#0f1430);border:1px solid rgba(255,255,255,.18);border-radius:22px;width:100%;max-width:360px;padding:18px;text-align:center;animation:up .2s ease-out;max-height:90vh;overflow-y:auto}
+#modalBox h3{margin:6px 0 2px;font-size:24px;font-weight:900}
+#modalBox p{margin:6px 0;font-size:14px;opacity:.85;line-height:1.4}
+#prevCanvas{width:220px;height:220px;display:block;margin:0 auto;border-radius:18px;background:radial-gradient(#1b2350,#0a0d22)}
+.mbtns{display:flex;gap:8px;margin-top:12px}
+.mbtns button{flex:1;padding:11px;border-radius:12px;font-weight:800;background:rgba(255,255,255,.1)}
+.mbtns button.pri{background:linear-gradient(160deg,#9b6bff,#5b2fd6)}
+
+/* cutscene */
+#cut{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;flex-direction:column}
+#fx{position:absolute;inset:0;width:100%;height:100%}
+#cutText{position:relative;text-align:center;padding:40px 30px;border-radius:50%;background:radial-gradient(closest-side,rgba(0,0,0,.7),rgba(0,0,0,.45) 60%,transparent);opacity:0;transform:scale(.6);transition:opacity .35s,transform .5s cubic-bezier(.2,1.6,.4,1)}
+#cutText.show{opacity:1;transform:none}
+#cutTier{font-size:14px;font-weight:900;letter-spacing:.3em;text-transform:uppercase;text-shadow:0 0 12px currentColor}
+#cutName{font-size:44px;font-weight:900;line-height:1.1;margin:6px 0;word-break:break-word;filter:drop-shadow(0 2px 0 rgba(0,0,0,.9)) drop-shadow(0 0 12px rgba(255,255,255,.35))}
+#cutOdds{font-size:18px;font-weight:800;opacity:.95;text-shadow:0 2px 8px #000}
+#cutSkip{position:absolute;bottom:calc(24px + env(safe-area-inset-bottom));left:0;right:0;text-align:center;font-size:12px;opacity:.5}
+
+#toasts{position:fixed;bottom:calc(var(--tabh,60px) + 118px);left:0;right:0;display:flex;flex-direction:column;align-items:center;gap:6px;z-index:40;pointer-events:none}
+.toast{background:rgba(10,12,30,.92);border:1px solid rgba(255,255,255,.2);border-radius:14px;padding:8px 14px;font-size:13px;font-weight:700;box-shadow:0 6px 20px rgba(0,0,0,.5);animation:tin 3.2s forwards;max-width:90%;text-align:center}
+@keyframes tin{0%{opacity:0;transform:translateY(-10px)}8%{opacity:1;transform:none}85%{opacity:1}100%{opacity:0;transform:translateY(-6px)}}
+
+@media (min-width:700px){
+  #sheet{left:50%;right:auto;width:640px;transform:translateX(-50%);animation:none}
+  #controls{max-width:520px;margin:0 auto;width:100%}
+}
+</style>
+</head>
+<body>
+<canvas id="bg"></canvas>
+
+<div id="app">
+  <div id="top">
+    <div class="chip" id="coinChip">🪙 <b id="coins">0</b></div>
+    <div class="chip" id="biomeChip"><span id="biomeIcon">☀️</span><b id="biomeName">Clear</b><small id="biomeTime">2:30</small></div>
+    <div class="chip" id="luckChip">🍀 <b id="luck">1.00×</b></div>
+  </div>
+  <div id="stage">
+    <div id="nameplate"><div id="ptitle"></div><div id="pname"></div><div id="paura"></div></div>
+    <div id="rollBox"><div id="rollName"></div><div id="rollSub"></div><button id="equipNow" class="hidden">Equip</button></div>
+  </div>
+  <div id="controls">
+    <div id="buffs"></div>
+    <div class="row">
+      <button class="side" id="autoBtn"><span>🔁</span>Auto</button>
+      <button id="rollBtn">ROLL<small id="chargeTxt">charged roll in 10</small></button>
+      <button class="side" id="potBtn"><span>🧪</span>Potions</button>
+    </div>
+  </div>
+  <div id="tabs">
+    <button data-tab="roll" class="act"><span>🎲</span>Roll</button>
+    <button data-tab="index"><span>📖</span>Index</button>
+    <button data-tab="titles"><span>🏷️</span>Titles</button>
+    <button data-tab="shop"><span>🛒</span>Shop</button>
+    <button data-tab="stats"><span>⚙️</span>Stats</button>
+  </div>
+</div>
+
+<div id="sheet" class="hidden"><div id="sheetHead"><h2 id="sheetTitle"></h2><button id="sheetClose">✕</button></div><div id="sheetBody"></div></div>
+<div id="modal" class="hidden"><div id="modalBox"></div></div>
+<div id="cut" class="hidden"><canvas id="fx"></canvas><div id="cutText"><div id="cutTier"></div><div id="cutName"></div><div id="cutOdds"></div></div><div id="cutSkip">tap to skip</div></div>
+<div id="toasts"></div>
+
+<script>
+'use strict';
+/* ====================================================================
+   LUCKSPIRE — an original aura-rolling game. All names, art and
+   numbers here are original. Everything is drawn with Canvas 2D.
+   ==================================================================== */
+const TAU = Math.PI * 2;
+const $ = id => document.getElementById(id);
+const rand = (a, b) => a + Math.random() * (b - a);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const fmt = n => Math.round(n).toLocaleString('en-US');
+function short(n) {
+  if (n < 1e4) return fmt(n);
+  const u = [[1e12, 'T'], [1e9, 'B'], [1e6, 'M'], [1e3, 'K']];
+  for (const [v, s] of u) if (n >= v) { const x = n / v; return (x >= 100 ? x.toFixed(0) : x >= 10 ? x.toFixed(1) : x.toFixed(2)).replace(/\.?0+$/, '') + s; }
+  return fmt(n);
+}
+function hexRgb(h) {
+  h = h.replace('#', '');
+  if (h.length === 3) h = h.split('').map(c => c + c).join('');
+  const n = parseInt(h, 16); return [n >> 16 & 255, n >> 8 & 255, n & 255];
+}
+const _rgbCache = {};
+function rgba(h, a) { const c = _rgbCache[h] || (_rgbCache[h] = hexRgb(h)); return `rgba(${c[0]},${c[1]},${c[2]},${a})`; }
+function mix(h1, h2, t) { const a = hexRgb(h1), b = hexRgb(h2); return '#' + a.map((v, i) => Math.round(v + (b[i] - v) * t).toString(16).padStart(2, '0')).join(''); }
+function hsl(h, s, l, a = 1) { return `hsla(${h},${s}%,${l}%,${a})`; }
+
+/* ------------------------------ TIERS ------------------------------ */
+const TIERS = [
+  { id: 'basic', name: 'Basic', min: 1, color: '#cfd6df' },
+  { id: 'uncommon', name: 'Uncommon', min: 100, color: '#7ee081' },
+  { id: 'rare', name: 'Rare', min: 1e3, color: '#5fb8ff' },
+  { id: 'epic', name: 'Epic', min: 1e4, color: '#b57bff' },
+  { id: 'legendary', name: 'Legendary', min: 1e5, color: '#ffc145' },
+  { id: 'mythic', name: 'Mythic', min: 1e6, color: '#ff5c8a' },
+  { id: 'exalted', name: 'Exalted', min: 1e7, color: '#ff7a2e' },
+  { id: 'glorious', name: 'Glorious', min: 1e8, color: '#7dfcff' },
+  { id: 'transcendent', name: 'Transcendent', min: 1e9, color: '#ffffff' },
+];
+const tierOf = r => { let t = 0; for (let i = 0; i < TIERS.length; i++) if (r >= TIERS[i].min) t = i; return t; };
+
+/* ------------------------------ BIOMES ----------------------------- */
+const BIOMES = {
+  clear:     { name: 'Clear Skies',   icon: '☀️', w: 46, luck: 1 },
+  gale:      { name: 'Gale',          icon: '🌬️', w: 13, luck: 1 },
+  drizzle:   { name: 'Drizzle',       icon: '🌧️', w: 12, luck: 1 },
+  frost:     { name: 'Frostfall',     icon: '❄️', w: 10, luck: 1 },
+  dune:      { name: 'Dust Storm',    icon: '🏜️', w: 9,  luck: 1 },
+  meteor:    { name: 'Meteor Shower', icon: '☄️', w: 4,  luck: 1.5 },
+  bloodmoon: { name: 'Blood Moon',    icon: '🔴', w: 4,  luck: 1.25, night: true },
+  aurora:    { name: 'Aurora',        icon: '🌌', w: 3,  luck: 1.25, night: true },
+  static:    { name: 'Static',        icon: '📺', w: 1,  luck: 3 },
+};
+const COND_LABEL = { day: '☀️ Daytime only', night: '🌙 Nighttime only' };
+for (const k in BIOMES) if (k !== 'clear') COND_LABEL[k] = BIOMES[k].icon + ' ' + BIOMES[k].name + ' only';
+
+/* ------------------------------ AURAS ------------------------------
+   name ; 1-in-N ; colour 1 ; colour 2 ; visual style ; condition       */
+const AURA_DATA = `
+Faint;2;#c9ced6;#ffffff;glow
+Dusty;3;#b8a78f;#e6d8c3;glow
+Mossy;4;#7fae6e;#c4e6a9;glow
+Pebble;5;#9aa0a6;#d4d8dc;orbit
+Dewdrop;6;#8fd3ff;#e0f6ff;bubble
+Sprout;7;#6fcf6a;#d6ffb0;petal
+Ashen;8;#7b7b7b;#bdbdbd;flame
+Tidepool;9;#4aa3df;#a8e4ff;ring
+Cinder;11;#ff7a3d;#ffd0a0;flame
+Breezy;12;#bfe9e1;#ffffff;vortex
+Clover;14;#3ec46d;#b8ffcf;petal
+Candle;16;#ffcf6b;#fff3c9;flame
+Pollen;18;#f2e15a;#fff9c4;snow
+Ripple;20;#5fb3ff;#c6e4ff;ring
+Rusted;22;#b5643a;#e1a27b;shard
+Murmur;25;#a99cff;#e3ddff;glow
+Thistle;28;#b27fd6;#ead2ff;petal
+Pinecone;30;#7a5a3a;#c9a77a;orbit
+Hearth;32;#ff9548;#ffe2b8;flame
+Driftwood;36;#a88663;#e3cdb3;orbit
+Glimmer;40;#ffe58a;#ffffff;spark
+Mist;42;#cfd8e3;#ffffff;storm
+Lantern;45;#ffb347;#fff0c2;halo
+Puddle;50;#6aa9d6;#cfe9ff;bubble
+Bramble;55;#6f8f3a;#bad97a;shard
+Fizz;60;#7ff0d0;#e0fff6;bubble
+Chalk;66;#e8e8e8;#ffffff;snow
+Sunbeam;72;#ffd84d;#fff7cc;rays;day
+Moonmoth;80;#c8d0ff;#ffffff;wings;night
+Coral;88;#ff7f7f;#ffd1c9;petal
+Heather;95;#c58bd8;#f3dcff;glow
+Amberlight;100;#ffa62b;#ffe0a3;halo
+Frostbite;110;#9be3ff;#ffffff;snow;frost
+Whirlwind;120;#7ad1bd;#cfeee6;vortex;gale
+Rainsong;130;#6ca6ff;#d8e8ff;rain;drizzle
+Dune Ghost;140;#e3c27a;#fff0c8;storm;dune
+Verdant;150;#2fbf71;#a7ffcf;petal
+Tumbleweed;158;#b08a52;#e8d3a8;orbit;dune
+Cobalt;165;#2f5bff;#9fb6ff;ring
+Saffron;180;#ffb300;#ffe9a8;rays
+Plasma Bud;200;#ff4fd8;#ffc4f2;spark
+Tinsel;220;#c0c8ff;#e6e6ff;spark
+Brimstone;240;#e84a1b;#ffb347;flame
+Riverstone;260;#4f8a8b;#a9d7d8;orbit
+Honeycomb;285;#f5b301;#ffe680;shard
+Nettle;310;#4f9a3a;#c6f28a;spark
+Firefly;340;#d4ff4f;#fbffcf;orbit;night
+Larkspur;370;#6c7bff;#cdd2ff;petal
+Shale;400;#5b6470;#a8b2bd;shard
+Mirage;440;#ffd59e;#9fe7ff;prism;dune
+Bluebell;480;#5c86ff;#d7e3ff;petal
+Ironbark;520;#6e5b4a;#c2ad97;rune
+Squall;570;#7fa6c6;#e6f2ff;storm;drizzle
+Glacier Kiss;620;#a6f0ff;#ffffff;halo;frost
+Wisp;680;#bff3ff;#ffffff;orbit
+Kite String;720;#9fe8ff;#ffffff;wings;gale
+Magma Vein;740;#ff3d00;#ffa040;flame
+Nightshade;800;#5a2a82;#c69bff;void;night
+Daybreak;860;#ffb27a;#fff1a8;rays;day
+Starling;930;#9ad0ff;#ffffff;wings
+Opaline;1000;#e8d9ff;#b0fff2;prism
+Thunderhead;1100;#5a6c9e;#ffee70;storm
+Cindermaw;1200;#ff5a1f;#ffd36b;flame
+Featherfall;1300;#d1e6ff;#ffffff;wings
+Jadeheart;1450;#00a86b;#9fffd6;halo
+Voltwing;1600;#3fd7ff;#fffd8a;spark
+Sandglass;1750;#d9b36c;#fff3c4;rune;dune
+Snowglobe;1900;#9fd7ff;#dff6ff;snow;frost
+Tempest Coil;2100;#8bb8d8;#ffffff;vortex;gale
+Rainveil;2300;#4f7fd6;#bcd6ff;rain;drizzle
+Garnet Dusk;2500;#a3123b;#ff7aa0;ring
+Pyrelight;2750;#ff6a00;#fff07a;rays
+Seafoam;3000;#54e1c6;#e2fff9;bubble
+Obsidian Lace;3300;#1b1b24;#8a8aff;void
+Lilac Storm;3600;#b07cff;#ffd6ff;storm
+Bramblecrown;4000;#5f8d2e;#e0ff9c;halo
+Hexfire;4400;#7aff3d;#e2ffb3;flame
+Duskmoth;4800;#6b4c9a;#e6c8ff;wings;night
+Goldleaf;5200;#e0b23a;#fff1b0;petal
+Riptide;5600;#1a73c9;#8be0ff;vortex
+Lumen;6000;#ffe680;#fffbe0;halo
+Cryo Shard;6500;#7fe1ff;#ffffff;shard;frost
+Ember Choir;7000;#ff7043;#ffcc80;orbit
+Sirocco;7600;#e8a65a;#ffe3b3;storm;dune
+Blossomfall;8200;#ff9ed6;#fff0fa;petal
+Runeweaver;8800;#4dd0e1;#d0ffff;rune
+Halcyon;9400;#64b5f6;#fff59d;wings
+Stormcaller;10000;#3a4a8a;#9ae3ff;storm
+Pyroclast;11000;#d62e00;#ffb000;flame
+Moonwell;12000;#c3cfff;#ffffff;halo;night
+Sunforge;13000;#ffb300;#fff2a8;rays;day
+Prismatic Veil;14500;#ff6ad5;#6ad5ff;prism
+Thornqueen;16000;#2e7d32;#ff80ab;petal
+Deepbloom;17500;#0b3d5e;#4fd6ff;petal
+Iridescence;19000;#cc00ff;#00ffff;prism
+Gravewind;21000;#4a5b52;#b7ffd8;vortex
+Whiteout;23000;#bfe7ff;#ffffff;snow;frost
+Cyclone Heart;25000;#86c5c0;#ffffff;vortex;gale
+Monsoon;27500;#2d5fa8;#9cc3ff;rain;drizzle
+Sunscour;30000;#d4972c;#fff1c1;storm;dune
+Velvet Night;33000;#2a1145;#c08bff;void;night
+Ironclad;36000;#7d8a99;#e8f0ff;shard
+Quicksilver;40000;#9fb3c8;#d9e2ec;orbit
+Phoenix Down;44000;#ff5722;#ffeb3b;wings
+Tidecaller;48000;#0277bd;#80deea;ring
+Seraphine;52000;#ffd54f;#fff8e1;wings
+Hollowlight;57000;#111111;#ffffff;void
+Gemstorm;62000;#e91e63;#00e5ff;shard
+Skyweaver;68000;#4fc3f7;#e1f5fe;rune
+Verdigris;74000;#43a38a;#c7fff0;rune
+Blazewing;80000;#ff3d00;#ffea00;wings
+Glasswing;87000;#80deea;#e0f7fa;wings
+Mournsong;94000;#37474f;#b0bec5;halo
+Kingsfoil;100000;#ffd700;#fff8c0;halo
+Thunderborn;110000;#5c6bc0;#ffee58;storm
+Frostmonarch;120000;#b3e5fc;#ffffff;halo;frost
+Galebreaker;130000;#a7ffeb;#ffffff;vortex;gale
+Drowned Choir;145000;#1a237e;#80d8ff;rain;drizzle
+Sandkeeper;160000;#c49a45;#ffe9a8;rune;dune
+Infernum;175000;#b71c1c;#ff9100;flame
+Lotus Ascendant;190000;#f48fb1;#ffffff;petal
+Cosmic Tide;210000;#4a148c;#40c4ff;vortex
+Dawnbringer;230000;#ff8a65;#fff59d;rays;day
+Duskwarden;250000;#311b92;#b388ff;void;night
+Meteor Kiss;275000;#ff6e40;#ffd180;spark;meteor
+Crystalline Choir;300000;#b388ff;#e1f5fe;shard
+Emberheart;330000;#ff3d00;#ffab40;halo
+Leviathan's Wake;360000;#004d73;#26c6da;vortex
+Aurelian;400000;#ffca28;#fff3e0;rays
+Bloodmoon Vow;440000;#8b0000;#ff5252;ring;bloodmoon
+Borealis;480000;#00e676;#d500f9;prism;aurora
+Static Bloom;520000;#00ff9c;#ff00e0;glitch;static
+Wraithveil;570000;#263238;#a7ffeb;void
+Titanforge;620000;#795548;#ffab00;rune
+Silent Bell;680000;#90a4ae;#eceff1;halo
+Riftwalker;740000;#6200ea;#00e5ff;vortex
+Solstice Crown;800000;#ffab00;#fffde7;halo;day
+Equinox;870000;#ff6f00;#304ffe;prism
+Hallowed Ash;940000;#bdbdbd;#ffd54f;flame
+Paragon;1000000;#ffd700;#ffffff;halo
+Stormsight;1100000;#283593;#ffff00;storm
+Hoarfrost Throne;1200000;#4dd0e1;#e0f7fa;shard;frost
+Skyrender;1350000;#b2ebf2;#ffffff;vortex;gale
+Deluge;1500000;#0d47a1;#82b1ff;rain;drizzle
+Sandwyrm;1650000;#bf8f3a;#ffe0a0;storm;dune
+Starforged;1800000;#ff6d00;#ffeb3b;spark;meteor
+Crimson Pact;2000000;#d50000;#ff8a80;rune;bloodmoon
+Veil of Lights;2200000;#1de9b6;#e040fb;prism;aurora
+Corrupt Signal;2400000;#00ff41;#ff0055;glitch;static
+Ethereal Tide;2600000;#84ffff;#ea80fc;ring
+Pandemonium;2850000;#ff1744;#651fff;flame
+Mournwing;3100000;#212121;#e0e0e0;wings;night
+Radiant Choir;3400000;#fff59d;#ffffff;rays;day
+Chronoglass;3700000;#ffe082;#80cbc4;rune
+Wyrmscale;4000000;#1b5e20;#ffd600;shard
+Hollow Crown;4400000;#000000;#ffd700;halo
+Aetherbloom;4800000;#b388ff;#84ffff;petal
+Tempest Throne;5300000;#37474f;#40c4ff;storm
+Magnetar;5800000;#e040fb;#18ffff;orbit
+Primordial Ember;6400000;#ff3d00;#ffff8d;flame
+Starcrown;7000000;#90caf9;#fffde7;halo
+Labyrinth;7700000;#6d4c41;#ffcc80;rune
+Seraph's Lament;8500000;#f8bbd0;#ffffff;wings
+Voidheart;9300000;#000000;#7c4dff;void
+Ascendance;10000000;#ffe57f;#ffffff;wings
+Worldbreaker;11000000;#bf360c;#ffab40;shard
+Glacial Requiem;12500000;#b3e5fc;#ffffff;snow;frost
+Heaven's Gale;14000000;#e0f2f1;#ffffff;vortex;gale
+Thousand Storms;15500000;#1a237e;#b3e5fc;rain;drizzle
+Sunken Kingdom;17000000;#ffb300;#fff8e1;rays;dune
+Skyfire;19000000;#ff9100;#ffffff;spark;meteor
+Sanguine Oath;21000000;#b71c1c;#ff5252;void;bloodmoon
+Aurora Rex;23500000;#00e676;#651fff;prism;aurora
+NullPointer;26000000;#00ff00;#ffffff;glitch;static
+Eventide;29000000;#4527a0;#ff80ab;halo;night
+Zenith;32000000;#ffd54f;#ffffff;rays;day
+Leviathan;36000000;#01579b;#00e5ff;vortex
+Infinity Loom;40000000;#e040fb;#ffd740;rune
+Dragonsoul;45000000;#d50000;#ffd600;flame
+Silent Cosmos;50000000;#0d0d2b;#9fa8da;void
+Kaleidoscope;56000000;#ff4081;#69f0ae;prism
+Thunder Emperor;63000000;#3949ab;#ffff00;storm
+Halo of Ages;70000000;#ffd180;#fff8e1;halo
+Requiem Wing;78000000;#000000;#ff1744;wings
+Astral Engine;87000000;#448aff;#ffff8d;orbit
+Phantasm;96000000;#4a148c;#e1bee7;void
+Genesis;100000000;#ffeb3b;#ffffff;rays
+Frozen Eternity;120000000;#00b0ff;#e1f5fe;shard;frost
+Skyborn Tempest;140000000;#64ffda;#ffffff;vortex;gale
+Ocean Weeps;160000000;#0d47a1;#e3f2fd;rain;drizzle
+Endless Dune;180000000;#ffa000;#fff3e0;storm;dune
+Starbreaker;200000000;#ff6d00;#ffffff;spark;meteor
+Scarlet Throne;230000000;#d50000;#ff8a80;halo;bloodmoon
+Polaris Veil;260000000;#00e5ff;#d500f9;prism;aurora
+ERR//VOID;290000000;#00ff41;#ff00ff;glitch;static
+Empyrean;330000000;#ffd740;#fffde7;wings
+Unmaker;370000000;#000000;#ff1744;void
+Omnichrome;420000000;#ff00ff;#00ffff;prism
+Worldtree;480000000;#1b5e20;#b9f6ca;petal
+Thousandfold Sun;550000000;#ffab00;#ffffff;rays;day
+Moonsworn;620000000;#c5cae9;#ffffff;halo;night
+Cosmogony;700000000;#311b92;#80d8ff;vortex
+Last Light;800000000;#fffde7;#ffffff;halo
+Primeval Storm;900000000;#263238;#ffff00;storm
+Apotheosis;1000000000;#ffd700;#ffffff;wings
+Absolute Zero;1200000000;#80d8ff;#ffffff;snow;frost
+Heavenspire;1400000000;#e0f7fa;#ffffff;vortex;gale
+The Drowning;1600000000;#000033;#448aff;rain;drizzle
+Sandsea Eternal;1800000000;#ff8f00;#fff8e1;storm;dune
+Starfire Cataclysm;2000000000;#ff3d00;#ffffff;spark;meteor
+Bloodmoon Regent;2500000000;#880000;#ff1744;void;bloodmoon
+Aurora Infinite;3000000000;#00e676;#ff4081;prism;aurora
+<UNDEFINED>;3500000000;#00ff41;#ffffff;glitch;static
+Singularity;4000000000;#000000;#ffffff;void
+Eternal Dawn;5000000000;#ff9e80;#ffffff;rays;day
+Starless Night;6000000000;#000010;#b388ff;void;night
+Chroma Infinite;7500000000;#ff00ff;#ffff00;prism
+The Unwritten;10000000000;#000000;#ffffff;rune
+`;
+const AURAS = AURA_DATA.trim().split('\n').map(l => {
+  const [name, r, c1, c2, style, cond] = l.split(';');
+  const rarity = +r;
+  return { name, rarity, c1, c2, style, cond: cond || null, tier: tierOf(rarity) };
+}).sort((a, b) => a.rarity - b.rarity);
+const AURA_BY = Object.fromEntries(AURAS.map(a => [a.name, a]));
+const AURAS_DESC = AURAS.slice().reverse();
+
+/* ------------------------------ TITLES ----------------------------- */
+const ownedCond = c => () => AURAS.some(a => a.cond === c && state.inv[a.name]);
+const ownedTier = t => () => AURAS.some(a => a.tier >= t && state.inv[a.name]);
+const discovered = () => AURAS.filter(a => state.inv[a.name]).length;
+const TITLES = [
+  { n: 'Newcomer', d: 'Start playing', c: '#cfd6df', f: () => true },
+  { n: 'Dice Tosser', d: 'Roll 100 times', c: '#cfd6df', f: () => state.rolls >= 100 },
+  { n: 'Fortune Seeker', d: 'Roll 1,000 times', c: '#7ee081', f: () => state.rolls >= 1000 },
+  { n: 'Fate Tamer', d: 'Roll 10,000 times', c: '#5fb8ff', f: () => state.rolls >= 1e4 },
+  { n: 'Probability Breaker', d: 'Roll 100,000 times', c: '#ffc145', f: () => state.rolls >= 1e5 },
+  { n: 'Collector', d: 'Discover 25 auras', c: '#7ee081', f: () => discovered() >= 25 },
+  { n: 'Curator', d: 'Discover 75 auras', c: '#5fb8ff', f: () => discovered() >= 75 },
+  { n: 'Archivist', d: 'Discover 125 auras', c: '#b57bff', f: () => discovered() >= 125 },
+  { n: 'Grand Archivist', d: 'Discover 175 auras', c: '#ffc145', f: () => discovered() >= 175 },
+  { n: 'Completionist', d: 'Discover every aura', c: '#ffffff', f: () => discovered() >= AURAS.length },
+  { n: 'Windrider', d: 'Own a Gale aura', c: '#a7ffeb', f: ownedCond('gale') },
+  { n: 'Rainwalker', d: 'Own a Drizzle aura', c: '#82b1ff', f: ownedCond('drizzle') },
+  { n: 'Frostbound', d: 'Own a Frostfall aura', c: '#b3e5fc', f: ownedCond('frost') },
+  { n: 'Sandstrider', d: 'Own a Dust Storm aura', c: '#ffcc80', f: ownedCond('dune') },
+  { n: 'Starcatcher', d: 'Own a Meteor Shower aura', c: '#ff9e80', f: ownedCond('meteor') },
+  { n: 'Moonblooded', d: 'Own a Blood Moon aura', c: '#ff5252', f: ownedCond('bloodmoon') },
+  { n: 'Lightdancer', d: 'Own an Aurora aura', c: '#69f0ae', f: ownedCond('aurora') },
+  { n: 'Signal Lost', d: 'Own a Static aura', c: '#00ff41', f: ownedCond('static') },
+  { n: 'Night Owl', d: 'Own a nighttime aura', c: '#b388ff', f: ownedCond('night') },
+  { n: 'Early Bird', d: 'Own a daytime aura', c: '#fff59d', f: ownedCond('day') },
+  { n: 'Lucky Break', d: 'Own a Rare aura', c: '#5fb8ff', f: ownedTier(2) },
+  { n: 'Epic Soul', d: 'Own an Epic aura', c: '#b57bff', f: ownedTier(3) },
+  { n: 'Living Legend', d: 'Own a Legendary aura', c: '#ffc145', f: ownedTier(4) },
+  { n: 'Mythbreaker', d: 'Own a Mythic aura', c: '#ff5c8a', f: ownedTier(5) },
+  { n: 'Exalted One', d: 'Own an Exalted aura', c: '#ff7a2e', f: ownedTier(6) },
+  { n: 'Gloryborn', d: 'Own a Glorious aura', c: '#7dfcff', f: ownedTier(7) },
+  { n: 'Beyond Fate', d: 'Own a Transcendent aura', c: '#ffffff', f: ownedTier(8) },
+  { n: 'Tycoon', d: 'Earn 1,000,000 coins total', c: '#ffd76a', f: () => state.coinsEarned >= 1e6 },
+  { n: 'Alchemist', d: 'Brew 50 potions', c: '#ea80fc', f: () => state.potions >= 50 },
+  { n: 'Devoted', d: 'Play for 3 hours', c: '#80deea', f: () => state.play >= 3 * 3600 },
+];
+const TITLE_BY = Object.fromEntries(TITLES.map(t => [t.n, t]));
+
+/* ------------------------------ SHOP ------------------------------- */
+const POTIONS = [
+  { id: 'clover', icon: '🍀', name: 'Clover Tonic', d: '+100% luck for 3 min', cost: 120, dur: 180, luck: 1 },
+  { id: 'fortune', icon: '🔮', name: 'Fortune Draught', d: '+300% luck for 2.5 min', cost: 900, dur: 150, luck: 3 },
+  { id: 'starlit', icon: '✨', name: 'Starlit Elixir', d: '+900% luck for 90 s', cost: 9000, dur: 90, luck: 9 },
+  { id: 'haste', icon: '⚡', name: 'Haste Tonic', d: '+60% roll speed for 3 min', cost: 200, dur: 180, speed: 0.6 },
+  { id: 'wish', icon: '🌠', name: 'Wish Vial', d: 'Your next roll gets ×40 luck', cost: 5000, charge: true },
+];
+const UPGRADES = [
+  { id: 'charm', icon: '🧿', name: 'Lucky Charm', d: l => `+15% luck per level (now +${l * 15}%)`, max: 20, cost: l => Math.round(100 * Math.pow(1.6, l)) },
+  { id: 'gloves', icon: '🧤', name: 'Swift Gloves', d: l => `+12% roll speed per level (now +${l * 12}%)`, max: 10, cost: l => Math.round(150 * Math.pow(1.7, l)) },
+  { id: 'battery', icon: '🔋', name: 'Charge Battery', d: l => `Charged rolls every ${10 - l} rolls at ×${(2 + l * 0.25).toFixed(2)} luck`, max: 5, cost: l => Math.round(500 * Math.pow(2.4, l)) },
+  { id: 'magnet', icon: '🧲', name: 'Coin Magnet', d: l => `+25% coins per roll per level (now +${l * 25}%)`, max: 10, cost: l => Math.round(200 * Math.pow(1.8, l)) },
+  { id: 'vane', icon: '🧭', name: 'Weather Vane', d: () => 'Shows which weather is coming next', max: 1, cost: () => 1500 },
+];
+
+/* ------------------------------ STATE ------------------------------ */
+const SAVE_KEY = 'luckspire_v1';
+function freshState() {
+  return {
+    v: 1, name: 'Wanderer', coins: 0, coinsEarned: 0, rolls: 0, inv: {}, equipped: 'Faint', title: 'Newcomer',
+    titles: { Newcomer: 1 }, up: { charm: 0, gloves: 0, battery: 0, magnet: 0, vane: 0 },
+    buffs: { clover: 0, fortune: 0, starlit: 0, haste: 0 }, wish: 0, potions: 0, best: null, play: 0,
+    set: { sound: 1, cut: 1000, autoEq: 1, vib: 1 }, sinceCharge: 0,
+  };
+}
+let state = freshState();
+try {
+  const s = JSON.parse(localStorage.getItem(SAVE_KEY));
+  if (s && s.v === 1) {
+    const f = freshState();
+    state = Object.assign(f, s, { up: Object.assign(f.up, s.up), buffs: Object.assign(f.buffs, s.buffs), set: Object.assign(f.set, s.set) });
+  }
+} catch (e) { }
+if (!AURA_BY[state.equipped]) state.equipped = 'Faint';
+function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (e) { } }
+
+/* ------------------------- TIME / WEATHER -------------------------- */
+const SLOT = 150000, DAY = 480000;
+const isNightAt = t => (t % DAY) >= DAY / 2;
+function hash32(n) { n = (n ^ 61) ^ (n >>> 16); n = n + (n << 3) | 0; n ^= n >>> 4; n = Math.imul(n, 0x27d4eb2d); n ^= n >>> 15; return (n >>> 0) / 4294967296; }
+function biomeForSlot(slot) {
+  const night = isNightAt(slot * SLOT);
+  const keys = Object.keys(BIOMES).filter(k => !BIOMES[k].night || night);
+  const tot = keys.reduce((s, k) => s + BIOMES[k].w, 0);
+  let r = hash32(slot * 7919 + 13) * tot;
+  for (const k of keys) { r -= BIOMES[k].w; if (r < 0) return k; }
+  return 'clear';
+}
+let forcedBiome = null; // for testing: ?biome=static
+const qs = new URLSearchParams(location.search);
+if (qs.get('biome') && BIOMES[qs.get('biome')]) forcedBiome = qs.get('biome');
+let forcedNight = qs.has('night') ? qs.get('night') === '1' : null;
+function env() {
+  const now = Date.now(), slot = Math.floor(now / SLOT);
+  return {
+    biome: forcedBiome || biomeForSlot(slot), next: biomeForSlot(slot + 1),
+    left: (slot + 1) * SLOT - now, night: forcedNight !== null ? forcedNight : isNightAt(now),
+  };
+}
+function eligible(a, e) {
+  if (!a.cond) return true;
+  if (a.cond === 'day') return !e.night;
+  if (a.cond === 'night') return e.night;
+  return a.cond === e.biome;
+}
+
+/* ------------------------------ LUCK ------------------------------- */
+const chargeEvery = () => 10 - state.up.battery;
+const chargeMult = () => 2 + state.up.battery * 0.25;
+function luckNow(charged, wish) {
+  let l = 1 + 0.15 * state.up.charm;
+  let pot = 0;
+  for (const p of POTIONS) if (p.luck && state.buffs[p.id] > 0) pot += p.luck;
+  l *= 1 + pot;
+  l *= BIOMES[env().biome].luck;
+  if (charged) l *= chargeMult();
+  if (wish) l *= 40;
+  return l;
+}
+function speedNow() {
+  let s = 1 + 0.12 * state.up.gloves;
+  if (state.buffs.haste > 0) s *= 1.6;
+  return s;
+}
+function rollAura(luck, e = env()) {
+  for (const a of AURAS_DESC) {
+    if (a.rarity <= 2 || !eligible(a, e)) continue;
+    if (Math.random() * a.rarity < luck) return a;
+  }
+  return AURAS[0];
+}
+const coinsFor = a => Math.ceil(Math.pow(a.rarity, 0.42) * (1 + 0.25 * state.up.magnet));
+
+/* ------------------------------ SOUND ------------------------------ */
+let AC = null;
+function ac() { if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { } } if (AC && AC.state === 'suspended') AC.resume(); return AC; }
+function tone(f, d = 0.08, type = 'square', g = 0.04, when = 0, slideTo = 0) {
+  if (!state.set.sound) return; const c = ac(); if (!c) return;
+  const t = c.currentTime + when, o = c.createOscillator(), v = c.createGain();
+  o.type = type; o.frequency.setValueAtTime(f, t); if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + d);
+  v.gain.setValueAtTime(g, t); v.gain.exponentialRampToValueAtTime(0.0001, t + d);
+  o.connect(v); v.connect(c.destination); o.start(t); o.stop(t + d + 0.02);
+}
+function noise(d = 0.6, g = 0.25, when = 0) {
+  if (!state.set.sound) return; const c = ac(); if (!c) return;
+  const len = Math.floor(c.sampleRate * d), b = c.createBuffer(1, len, c.sampleRate), ch = b.getChannelData(0);
+  for (let i = 0; i < len; i++) ch[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.5);
+  const s = c.createBufferSource(), v = c.createGain(), fl = c.createBiquadFilter();
+  fl.type = 'lowpass'; fl.frequency.value = 900; s.buffer = b; v.gain.value = g;
+  s.connect(fl); fl.connect(v); v.connect(c.destination); s.start(c.currentTime + when);
+}
+const sfx = {
+  tick: () => tone(520 + Math.random() * 260, 0.04, 'square', 0.025),
+  reveal: t => { const b = 330 * Math.pow(2, t / 5); [0, 4, 7, 12].slice(0, 2 + Math.min(2, t)).forEach((s, i) => tone(b * Math.pow(2, s / 12), 0.35 + t * 0.05, 'triangle', 0.06, i * 0.06)); },
+  buy: () => { tone(880, 0.08, 'sine', 0.06); tone(1320, 0.12, 'sine', 0.05, 0.07); },
+  rise: d => tone(110, d, 'sawtooth', 0.035, 0, 880),
+  boom: t => { noise(0.9 + t * 0.15, 0.22 + t * 0.03); tone(70, 0.8, 'sine', 0.25, 0, 30); const b = 262 * Math.pow(2, (t - 2) / 6);[0, 4, 7, 11, 14].forEach((s, i) => tone(b * Math.pow(2, s / 12), 1.4, 'triangle', 0.05, 0.05 + i * 0.09)); },
+};
+const vib = p => { if (state.set.vib && navigator.vibrate) try { navigator.vibrate(p); } catch (e) { } };
+
+/* ---------------------------- RENDERING ---------------------------- */
+const cv = $('bg'), cx = cv.getContext('2d');
+const fxc = $('fx'), fx = fxc.getContext('2d');
+let W = 0, H = 0, DPR = 1;
+function resize() {
+  DPR = Math.min(2, window.devicePixelRatio || 1);
+  W = innerWidth; H = innerHeight;
+  for (const c of [cv, fxc]) { c.width = W * DPR; c.height = H * DPR; }
+  layout();
+}
+let avatarY = 0, avatarS = 1;
+function layout() {
+  document.documentElement.style.setProperty('--tabh', $('tabs').offsetHeight + 'px');
+  const stage = $('stage').getBoundingClientRect();
+  avatarS = clamp(Math.min(W, stage.height * 0.8) / 340, 0.7, 1.7);
+  const ay = stage.height * 0.5;
+  avatarY = stage.top + ay;
+  $('nameplate').style.top = (ay + 66 * avatarS) + 'px';
+  $('rollBox').style.top = Math.max(4, ay - 150 * avatarS - 50) + 'px';
+}
+
+/* particle helpers: positions are in avatar units, relative to centre */
+function P(ps, o) { if (ps.parts.length < ps.cap) ps.parts.push(Object.assign({ x: 0, y: 0, vx: 0, vy: 0, life: 1, max: 1, size: 3, kind: 'dot', col: '#fff', rot: 0, vr: 0, ax: 0, ay: 0 }, o)); }
+function newPS(cap = 260) { return { parts: [], cap, acc: 0, bolt: 0 }; }
+
+function drawDot(ctx, x, y, r, col, a) {
+  if (r < 0.3 || a <= 0) return;
+  const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+  g.addColorStop(0, rgba(col, a)); g.addColorStop(1, rgba(col, 0));
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
+}
+function bolt(ctx, x1, y1, x2, y2, col, w, s) {
+  ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x1, y1);
+  const n = 7; for (let i = 1; i < n; i++) { const t = i / n; ctx.lineTo(x1 + (x2 - x1) * t + rand(-9, 9) * s, y1 + (y2 - y1) * t + rand(-9, 9) * s); }
+  ctx.lineTo(x2, y2); ctx.stroke();
+}
+function rays(ctx, x, y, R, rot, n, col, a, width = 0.12) {
+  for (let i = 0; i < n; i++) {
+    const an = rot + i * TAU / n;
+    const g = ctx.createRadialGradient(x, y, 0, x, y, R);
+    g.addColorStop(0, rgba(col, a)); g.addColorStop(1, rgba(col, 0));
+    ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x, y);
+    ctx.arc(x, y, R, an - width, an + width); ctx.closePath(); ctx.fill();
+  }
+}
+const GLYPHS = 'ᚠᚢᚦᚨᚱᚲᚷᚹᚺᚾᛁᛃᛇᛈᛉᛊᛏᛒᛖᛗᛚᛜᛞᛟ';
+
+/* emitters + per-style back layers */
+const STY = {
+  glow(ctx, a, x, y, s, t, ps, k, dt) {
+    ps.acc += dt * 10 * k;
+    while (ps.acc > 1) { ps.acc--; const an = rand(0, TAU), r = rand(15, 40); P(ps, { x: Math.cos(an) * r, y: Math.sin(an) * r, vx: Math.cos(an) * rand(8, 22), vy: Math.sin(an) * rand(8, 22) - 6, life: rand(1.5, 3), size: rand(3, 6), col: Math.random() < .5 ? a.c1 : a.c2 }); ps.parts[ps.parts.length - 1].max = ps.parts[ps.parts.length - 1].life; }
+  },
+  ring(ctx, a, x, y, s, t, ps, k, dt) {
+    ctx.lineWidth = 3 * s;
+    for (let i = 0; i < 2 + (a.tier > 2 ? 1 : 0); i++) {
+      const R = (62 + i * 16) * s * k, tilt = Math.sin(t * 0.7 + i) * 0.5 + i * 0.6;
+      ctx.strokeStyle = rgba(i % 2 ? a.c2 : a.c1, 0.65); ctx.beginPath(); ctx.ellipse(x, y, R, R * 0.28, tilt, 0, TAU); ctx.stroke();
+      const an = t * (1.6 + i * 0.4);
+      drawDot(ctx, x + Math.cos(an) * R * Math.cos(tilt) - Math.sin(an) * R * 0.28 * Math.sin(tilt), y + Math.cos(an) * R * Math.sin(tilt) + Math.sin(an) * R * 0.28 * Math.cos(tilt), 9 * s, a.c2, 0.9);
+    }
+  },
+  orbit(ctx, a, x, y, s, t, ps, k, dt) {
+    const n = 3 + Math.min(6, a.tier);
+    for (let i = 0; i < n; i++) {
+      const an = t * 1.4 + i * TAU / n, R = 64 * k;
+      const ox = Math.cos(an) * R, oy = Math.sin(an) * R * 0.38 + Math.sin(an * 2 + t) * 6;
+      drawDot(ctx, x + ox * s, y + oy * s, 11 * s, i % 2 ? a.c2 : a.c1, 0.95);
+      if (Math.random() < dt * 18) P(ps, { x: ox, y: oy, life: 0.6, max: 0.6, size: 6, col: a.c1 });
+    }
+  },
+  flame(ctx, a, x, y, s, t, ps, k, dt) {
+    ps.acc += dt * 45 * k;
+    while (ps.acc > 1) { ps.acc--; const l = rand(0.7, 1.4); P(ps, { x: rand(-26, 26), y: rand(10, 50), vx: rand(-8, 8), vy: rand(-70, -120) * Math.sqrt(k), life: l, max: l, size: rand(7, 13) * Math.sqrt(k), col: Math.random() < .55 ? a.c1 : a.c2, kind: 'flame' }); }
+  },
+  spark(ctx, a, x, y, s, t, ps, k, dt) {
+    ps.bolt -= dt;
+    if (ps.bolt <= 0) { ps.bolt = rand(0.05, 0.3) / k; ps.lastBolt = { an: rand(0, TAU), len: rand(50, 95) * k, t: 0.12 }; }
+    if (ps.lastBolt && ps.lastBolt.t > 0) {
+      ps.lastBolt.t -= dt; const b = ps.lastBolt;
+      ctx.lineCap = 'round';
+      bolt(ctx, x + Math.cos(b.an) * 18 * s, y + Math.sin(b.an) * 18 * s, x + Math.cos(b.an) * b.len * s, y + Math.sin(b.an) * b.len * s, rgba(a.c2, 0.95), 2.5 * s, s);
+      bolt(ctx, x + Math.cos(b.an) * 18 * s, y + Math.sin(b.an) * 18 * s, x + Math.cos(b.an + 0.3) * b.len * 0.7 * s, y + Math.sin(b.an + 0.3) * b.len * 0.7 * s, rgba(a.c1, 0.7), 1.5 * s, s);
+    }
+    ps.acc += dt * 20 * k;
+    while (ps.acc > 1) { ps.acc--; const an = rand(0, TAU), v = rand(40, 110); P(ps, { x: Math.cos(an) * 20, y: Math.sin(an) * 20, vx: Math.cos(an) * v, vy: Math.sin(an) * v, life: 0.4, max: 0.4, size: 4, col: a.c2, kind: 'streak' }); }
+  },
+  snow(ctx, a, x, y, s, t, ps, k, dt) {
+    ps.acc += dt * 22 * k;
+    while (ps.acc > 1) { ps.acc--; const l = rand(2, 3.5); P(ps, { x: rand(-95, 95) * k, y: rand(-120, -60), vx: rand(-6, 6), vy: rand(22, 45), life: l, max: l, size: rand(3, 6), col: Math.random() < .5 ? a.c1 : a.c2, kind: 'flake', rot: rand(0, TAU), vr: rand(-2, 2) }); }
+  },
+  rain(ctx, a, x, y, s, t, ps, k, dt) {
+    ps.acc += dt * 40 * k;
+    while (ps.acc > 1) { ps.acc--; const l = rand(0.5, 0.8); P(ps, { x: rand(-90, 90) * k, y: rand(-120, -80), vx: -20, vy: rand(260, 340), life: l, max: l, size: 5, col: Math.random() < .5 ? a.c1 : a.c2, kind: 'streak' }); }
+    ctx.lineWidth = 2 * s; ctx.strokeStyle = rgba(a.c2, 0.35);
+    for (let i = 0; i < 3; i++) { const r = ((t * 0.8 + i / 3) % 1); ctx.globalAlpha = 1 - r; ctx.beginPath(); ctx.ellipse(x, y + 56 * s, r * 90 * s * k, r * 22 * s, 0, 0, TAU); ctx.stroke(); }
+    ctx.globalAlpha = 1;
+  },
+  shard(ctx, a, x, y, s, t, ps, k, dt) {
+    const n = 5 + Math.min(7, a.tier);
+    for (let i = 0; i < n; i++) {
+      const an = t * 0.9 + i * TAU / n, R = (70 + 8 * Math.sin(t * 2 + i)) * k;
+      const px = x + Math.cos(an) * R * s, py = y + Math.sin(an) * R * 0.55 * s;
+      ctx.save(); ctx.translate(px, py); ctx.rotate(t * 2 + i);
+      const g = ctx.createLinearGradient(0, -12 * s, 0, 12 * s); g.addColorStop(0, rgba(a.c2, 0.95)); g.addColorStop(1, rgba(a.c1, 0.5));
+      ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(0, -14 * s); ctx.lineTo(6 * s, 0); ctx.lineTo(0, 14 * s); ctx.lineTo(-6 * s, 0); ctx.closePath(); ctx.fill(); ctx.restore();
+    }
+  },
+  wings(ctx, a, x, y, s, t, ps, k, dt) {
+    const flap = Math.sin(t * 2.6) * 0.18;
+    for (const side of [-1, 1]) {
+      ctx.save(); ctx.translate(x + side * 8 * s, y - 18 * s); ctx.scale(side, 1); ctx.rotate(-flap);
+      for (let f = 0; f < 6; f++) {
+        const len = (70 + f * 9) * k * s, ang = -0.9 + f * 0.32;
+        const g = ctx.createLinearGradient(0, 0, Math.cos(ang) * len, Math.sin(ang) * len);
+        g.addColorStop(0, rgba(a.c1, 0.85)); g.addColorStop(1, rgba(a.c2, 0));
+        ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(0, 0);
+        ctx.quadraticCurveTo(Math.cos(ang - 0.25) * len * 0.6, Math.sin(ang - 0.25) * len * 0.6, Math.cos(ang) * len, Math.sin(ang) * len);
+        ctx.quadraticCurveTo(Math.cos(ang + 0.12) * len * 0.5, Math.sin(ang + 0.12) * len * 0.5, 0, 0); ctx.fill();
+      }
+      ctx.restore();
+    }
+    if (Math.random() < dt * 4 * k) { const l = rand(1.5, 2.5); P(ps, { x: rand(-70, 70), y: rand(-50, 0), vx: rand(-10, 10), vy: rand(15, 30), life: l, max: l, size: 6, col: a.c2, kind: 'petal', rot: rand(0, TAU), vr: rand(-3, 3) }); }
+  },
+  halo(ctx, a, x, y, s, t, ps, k, dt) {
+    const g = ctx.createLinearGradient(x, y - 200 * s, x, y + 60 * s);
+    g.addColorStop(0, rgba(a.c1, 0)); g.addColorStop(0.5, rgba(a.c1, 0.22 * k)); g.addColorStop(1, rgba(a.c1, 0));
+    ctx.fillStyle = g; ctx.fillRect(x - 34 * s * k, y - 200 * s, 68 * s * k, 260 * s);
+    const hy = y - 72 * s + Math.sin(t * 2) * 3 * s;
+    ctx.lineWidth = 5 * s; ctx.strokeStyle = rgba(a.c2, 0.95); ctx.shadowColor = a.c1; ctx.shadowBlur = 18 * s;
+    ctx.beginPath(); ctx.ellipse(x, hy, 22 * s * Math.min(1.6, k), 6 * s, 0, 0, TAU); ctx.stroke(); ctx.shadowBlur = 0;
+    if (Math.random() < dt * 14 * k) { const l = rand(1, 2); P(ps, { x: rand(-30, 30), y: rand(-60, 40), vy: rand(-30, -15), life: l, max: l, size: 4, col: a.c2 }); }
+  },
+  vortex(ctx, a, x, y, s, t, ps, k, dt) {
+    ps.acc += dt * 40 * k;
+    while (ps.acc > 1) { ps.acc--; const l = rand(1.2, 2); P(ps, { kind: 'spiral', an: rand(0, TAU), r: 110 * k, vr: -rand(45, 80) * k, w: rand(2, 3.5), life: l, max: l, size: rand(4, 7), col: Math.random() < .5 ? a.c1 : a.c2 }); }
+    ctx.lineWidth = 2 * s;
+    for (let i = 0; i < 3; i++) { ctx.strokeStyle = rgba(a.c1, 0.3); ctx.beginPath(); for (let j = 0; j < 40; j++) { const an = -t * 2 + i * TAU / 3 + j * 0.15, r = (10 + j * 2.2) * k * s; j ? ctx.lineTo(x + Math.cos(an) * r, y + Math.sin(an) * r * 0.5) : ctx.moveTo(x + Math.cos(an) * r, y + Math.sin(an) * r * 0.5); } ctx.stroke(); }
+  },
+  rays(ctx, a, x, y, s, t, ps, k, dt) {
+    rays(ctx, x, y, 160 * s * k, t * 0.35, 12, a.c1, 0.35, 0.09);
+    rays(ctx, x, y, 120 * s * k, -t * 0.5, 8, a.c2, 0.3, 0.12);
+    if (Math.random() < dt * 10 * k) { const an = rand(0, TAU), l = 1.2; P(ps, { x: 0, y: 0, vx: Math.cos(an) * 60, vy: Math.sin(an) * 60, life: l, max: l, size: 5, col: a.c2 }); }
+  },
+  void(ctx, a, x, y, s, t, ps, k, dt) {
+    ctx.save(); ctx.globalCompositeOperation = 'source-over';
+    const R = 62 * s * Math.min(1.8, k);
+    const g = ctx.createRadialGradient(x, y, R * 0.3, x, y, R);
+    g.addColorStop(0, 'rgba(0,0,0,0.85)'); g.addColorStop(0.8, rgba(a.c1 === '#000000' ? '#050008' : a.c1, 0.7)); g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, R, 0, TAU); ctx.fill(); ctx.restore();
+    ctx.lineWidth = 3 * s; ctx.strokeStyle = rgba(a.c2, 0.8); ctx.shadowColor = a.c2; ctx.shadowBlur = 16 * s;
+    ctx.beginPath(); ctx.arc(x, y, R * (0.92 + 0.04 * Math.sin(t * 3)), 0, TAU); ctx.stroke(); ctx.shadowBlur = 0;
+    ps.acc += dt * 30 * k;
+    while (ps.acc > 1) { ps.acc--; const l = rand(1, 1.6); P(ps, { kind: 'spiral', an: rand(0, TAU), r: 120 * k, vr: -rand(60, 90) * k, w: 1.5, flat: 1, life: l, max: l, size: 4, col: a.c2 }); }
+  },
+  prism(ctx, a, x, y, s, t, ps, k, dt) {
+    const n = 14;
+    for (let i = 0; i < n; i++) {
+      const an = t * 0.4 + i * TAU / n, R = 150 * s * k;
+      ctx.fillStyle = hsl((t * 60 + i * 360 / n) % 360, 100, 65, 0.22);
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.arc(x, y, R, an - 0.1, an + 0.1); ctx.closePath(); ctx.fill();
+    }
+    ctx.lineWidth = 4 * s; ctx.strokeStyle = hsl((t * 90) % 360, 100, 70, 0.8);
+    ctx.beginPath(); ctx.ellipse(x, y, 70 * s * k, 24 * s * k, Math.sin(t) * 0.3, 0, TAU); ctx.stroke();
+    if (Math.random() < dt * 20 * k) { const an = rand(0, TAU), l = 1.4; P(ps, { x: Math.cos(an) * 30, y: Math.sin(an) * 30, vx: Math.cos(an) * 40, vy: Math.sin(an) * 40, life: l, max: l, size: 6, col: mix(a.c1, a.c2, Math.random()) }); }
+  },
+  glitch(ctx, a, x, y, s, t, ps, k, dt) {
+    const n = 4 + a.tier;
+    for (let i = 0; i < n; i++) {
+      if (Math.random() < 0.5) continue;
+      ctx.fillStyle = rgba(Math.random() < .5 ? a.c1 : a.c2, rand(0.2, 0.7));
+      ctx.fillRect(x + rand(-90, 70) * s * k, y + rand(-90, 80) * s, rand(10, 60) * s, rand(2, 8) * s);
+    }
+    ctx.lineWidth = 3 * s;
+    const o = rand(-6, 6) * s;
+    ctx.strokeStyle = 'rgba(255,0,80,0.5)'; ctx.beginPath(); ctx.arc(x + o, y, 66 * s * k, 0, TAU); ctx.stroke();
+    ctx.strokeStyle = 'rgba(0,255,200,0.5)'; ctx.beginPath(); ctx.arc(x - o, y, 66 * s * k, 0, TAU); ctx.stroke();
+    if (Math.random() < dt * 25) { const l = 0.5; P(ps, { x: rand(-80, 80), y: rand(-80, 80), life: l, max: l, size: rand(4, 9), col: a.c1, kind: 'square' }); }
+  },
+  bubble(ctx, a, x, y, s, t, ps, k, dt) {
+    ps.acc += dt * 12 * k;
+    while (ps.acc > 1) { ps.acc--; const l = rand(1.5, 2.6); P(ps, { x: rand(-50, 50) * k, y: rand(20, 60), vx: 0, vy: rand(-40, -25), life: l, max: l, size: rand(5, 12), col: Math.random() < .5 ? a.c1 : a.c2, kind: 'bubble', rot: rand(0, TAU) }); }
+  },
+  petal(ctx, a, x, y, s, t, ps, k, dt) {
+    ps.acc += dt * 16 * k;
+    while (ps.acc > 1) { ps.acc--; const l = rand(2, 3); P(ps, { x: rand(-90, 90) * k, y: rand(-110, -60), vx: rand(-12, 12), vy: rand(20, 40), life: l, max: l, size: rand(6, 9), col: Math.random() < .5 ? a.c1 : a.c2, kind: 'petal', rot: rand(0, TAU), vr: rand(-3, 3) }); }
+  },
+  rune(ctx, a, x, y, s, t, ps, k, dt) {
+    const R = 78 * s * Math.min(1.6, k);
+    ctx.lineWidth = 2 * s; ctx.strokeStyle = rgba(a.c1, 0.7);
+    ctx.beginPath(); ctx.arc(x, y, R, 0, TAU); ctx.stroke();
+    ctx.beginPath(); ctx.arc(x, y, R * 0.78, 0, TAU); ctx.stroke();
+    ctx.font = `${14 * s}px serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = rgba(a.c2, 0.95);
+    const n = 12;
+    for (let i = 0; i < n; i++) { const an = t * 0.5 + i * TAU / n; ctx.fillText(GLYPHS[i * 2 % GLYPHS.length], x + Math.cos(an) * R * 0.89, y + Math.sin(an) * R * 0.89); }
+    ctx.strokeStyle = rgba(a.c2, 0.5);
+    ctx.beginPath(); for (let i = 0; i <= 5; i++) { const an = -t * 0.7 + i * TAU * 2 / 5; const px = x + Math.cos(an) * R * 0.74, py = y + Math.sin(an) * R * 0.74; i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); } ctx.stroke();
+  },
+  storm(ctx, a, x, y, s, t, ps, k, dt) {
+    ps.acc += dt * 26 * k;
+    while (ps.acc > 1) { ps.acc--; const l = rand(1.4, 2.4); P(ps, { kind: 'spiral', an: rand(0, TAU), r: rand(55, 100) * k, vr: rand(-5, 5), w: rand(1.5, 2.6), life: l, max: l, size: rand(8, 16), col: Math.random() < .6 ? a.c1 : a.c2, soft: 1 }); }
+    if (a.tier >= 2) {
+      ps.bolt -= dt;
+      if (ps.bolt <= 0) { ps.bolt = rand(0.5, 1.6) / Math.sqrt(k); ps.sb = { an: rand(0, TAU), t: 0.14 }; }
+      if (ps.sb && ps.sb.t > 0) { ps.sb.t -= dt; ctx.lineCap = 'round'; bolt(ctx, x, y - 130 * s, x + Math.cos(ps.sb.an) * 60 * s, y + Math.sin(ps.sb.an) * 40 * s, rgba(a.c2, 0.95), 3 * s, s); }
+    }
+  },
+};
+
+function drawParticles(ctx, ps, x, y, s, dt) {
+  const arr = ps.parts;
+  for (let i = arr.length - 1; i >= 0; i--) {
+    const p = arr[i];
+    p.life -= dt;
+    if (p.life <= 0) { arr[i] = arr[arr.length - 1]; arr.pop(); continue; }
+    const f = p.life / p.max;
+    let px, py;
+    if (p.kind === 'spiral') {
+      p.an += p.w * dt; p.r = Math.max(0, p.r + p.vr * dt);
+      px = Math.cos(p.an) * p.r; py = Math.sin(p.an) * p.r * (p.flat ? 1 : 0.5);
+    } else {
+      p.vx += p.ax * dt; p.vy += p.ay * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt;
+      if (p.kind === 'flake' || p.kind === 'petal') p.x += Math.sin(p.life * 3 + p.rot) * 12 * dt;
+      px = p.x; py = p.y;
+    }
+    const X = x + px * s, Y = y + py * s, a = Math.min(1, f * 2) * (p.kind === 'flame' ? f : 1);
+    switch (p.kind) {
+      case 'flame': drawDot(ctx, X, Y, p.size * s * (0.4 + f), mix(p.col, '#ffffff', f * 0.3), a * 0.9); break;
+      case 'streak': ctx.strokeStyle = rgba(p.col, a); ctx.lineWidth = 2 * s; ctx.beginPath(); ctx.moveTo(X, Y); ctx.lineTo(X - p.vx * 0.04 * s, Y - p.vy * 0.04 * s); ctx.stroke(); break;
+      case 'flake': ctx.strokeStyle = rgba(p.col, a); ctx.lineWidth = 1.4 * s; ctx.beginPath(); for (let j = 0; j < 3; j++) { const an = p.rot + j * Math.PI / 3; ctx.moveTo(X - Math.cos(an) * p.size * s, Y - Math.sin(an) * p.size * s); ctx.lineTo(X + Math.cos(an) * p.size * s, Y + Math.sin(an) * p.size * s); } ctx.stroke(); break;
+      case 'petal': ctx.save(); ctx.translate(X, Y); ctx.rotate(p.rot); ctx.fillStyle = rgba(p.col, a * 0.9); ctx.beginPath(); ctx.ellipse(0, 0, p.size * s, p.size * 0.45 * s, 0, 0, TAU); ctx.fill(); ctx.restore(); break;
+      case 'bubble': ctx.strokeStyle = rgba(p.col, a * 0.85); ctx.lineWidth = 1.5 * s; ctx.beginPath(); ctx.arc(X + Math.sin(p.life * 4 + p.rot) * 4 * s, Y, p.size * s, 0, TAU); ctx.stroke(); break;
+      case 'square': ctx.fillStyle = rgba(p.col, a); ctx.fillRect(X, Y, p.size * s, p.size * s); break;
+      default: drawDot(ctx, X, Y, p.size * s * (p.soft ? 1.6 : 1), p.col, a * (p.soft ? 0.35 : 0.9));
+    }
+  }
+}
+
+function drawAuraBack(ctx, a, x, y, s, t, ps, dt) {
+  const k = 1 + a.tier * 0.16;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  const R = 78 * s * k * (1 + 0.05 * Math.sin(t * 2.2));
+  const g = ctx.createRadialGradient(x, y, 0, x, y, R);
+  const c1 = a.c1 === '#000000' || a.c1 === '#000010' || a.c1 === '#111111' ? a.c2 : a.c1;
+  g.addColorStop(0, rgba(c1, 0.5)); g.addColorStop(0.5, rgba(a.c2, 0.16)); g.addColorStop(1, rgba(c1, 0));
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, R, 0, TAU); ctx.fill();
+  if (a.tier >= 3 && a.style !== 'rays' && a.style !== 'prism') rays(ctx, x, y, R * 1.7, t * 0.2, 6 + a.tier * 2, c1, 0.04 + 0.02 * a.tier, 0.06);
+  if (a.tier >= 7) {
+    ctx.lineWidth = 2 * s;
+    for (let i = 0; i < 3; i++) { ctx.strokeStyle = hsl((t * 50 + i * 120) % 360, 100, 70, 0.4); ctx.beginPath(); ctx.arc(x, y, R * (1.25 + i * 0.12 + 0.03 * Math.sin(t * 3 + i)), 0, TAU); ctx.stroke(); }
+  }
+  STY[a.style](ctx, a, x, y, s, t, ps, k, dt);
+  if (a.tier >= 5) {
+    const n = a.tier * 2;
+    for (let i = 0; i < n; i++) { const an = -t * 0.8 + i * TAU / n, rr = R * (1.05 + 0.1 * Math.sin(t * 2 + i)); drawDot(ctx, x + Math.cos(an) * rr, y + Math.sin(an) * rr * 0.6, 5 * s, i % 2 ? a.c2 : c1, 0.9); }
+  }
+  ctx.restore();
+}
+function drawAuraFront(ctx, a, x, y, s, ps, dt) {
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+  drawParticles(ctx, ps, x, y, s, dt); ctx.restore();
+}
+function drawAvatar(ctx, a, x, y, s, t) {
+  const bob = Math.sin(t * 2) * 2 * s;
+  ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.ellipse(x, y + 58 * s, 30 * s, 7 * s, 0, 0, TAU); ctx.fill();
+  const rim = a.c1 === '#000000' || a.c1 === '#000010' || a.c1 === '#111111' ? a.c2 : a.c1;
+  ctx.save(); ctx.translate(x, y + bob);
+  ctx.shadowColor = rim; ctx.shadowBlur = 14 * s;
+  ctx.fillStyle = '#151a2c';
+  ctx.beginPath(); ctx.moveTo(-17 * s, -22 * s); ctx.quadraticCurveTo(0, -32 * s, 17 * s, -22 * s);
+  ctx.lineTo(13 * s, 22 * s); ctx.lineTo(10 * s, 55 * s); ctx.lineTo(2 * s, 55 * s); ctx.lineTo(0, 26 * s);
+  ctx.lineTo(-2 * s, 55 * s); ctx.lineTo(-10 * s, 55 * s); ctx.lineTo(-13 * s, 22 * s); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.arc(0, -46 * s, 15 * s, 0, TAU); ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.strokeStyle = rgba(rim, 0.6); ctx.lineWidth = 1.5 * s; ctx.stroke();
+  const blink = (t % 4) < 0.12 ? 0.2 : 1;
+  ctx.fillStyle = rgba(a.c2 === '#000000' ? '#ffffff' : a.c2, 0.95);
+  ctx.beginPath(); ctx.ellipse(-5 * s, -47 * s, 2.2 * s, 3 * s * blink, 0, 0, TAU); ctx.ellipse(5 * s, -47 * s, 2.2 * s, 3 * s * blink, 0, 0, TAU); ctx.fill();
+  ctx.restore();
+}
+
+/* ---------------------------- BACKGROUND --------------------------- */
+const SKY = {
+  clear: [['#3f74c9', '#b9dcff'], ['#060a1d', '#1c2350']],
+  gale: [['#4f95cf', '#d2eeff'], ['#07101f', '#1f3150']],
+  drizzle: [['#465468', '#95a3b5'], ['#090d16', '#212938']],
+  frost: [['#7fa6cf', '#e6f3ff'], ['#0a1426', '#2a3d5c']],
+  dune: [['#c08440', '#f0cf94'], ['#22150c', '#55361e']],
+  meteor: [['#140b33', '#3c2163'], ['#0b0420', '#2c1450']],
+  bloodmoon: [['#1a0004', '#4a0a12'], ['#1a0004', '#4a0a12']],
+  aurora: [['#020814', '#0b2a3a'], ['#020814', '#0b2a3a']],
+  static: [['#050505', '#1c1c1c'], ['#050505', '#1c1c1c']],
+};
+const GROUND = { clear: '#1e4a2c', gale: '#2b5a3a', drizzle: '#1c3a2a', frost: '#cfe3f2', dune: '#a8773c', meteor: '#1a1530', bloodmoon: '#200608', aurora: '#0a1f22', static: '#111' };
+let nightness = 0, curSky = null;
+const stars = Array.from({ length: 90 }, () => ({ x: Math.random(), y: Math.random() * 0.7, r: rand(0.5, 1.6), p: rand(0, TAU) }));
+const weather = [];
+function drawBackground(t, dt, e) {
+  const target = e.night ? 1 : 0; nightness += (target - nightness) * Math.min(1, dt * 0.8);
+  const sky = SKY[e.biome];
+  const top = mix(sky[0][0], sky[1][0], nightness), bot = mix(sky[0][1], sky[1][1], nightness);
+  const g = cx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, top); g.addColorStop(0.75, bot); g.addColorStop(1, bot);
+  cx.fillStyle = g; cx.fillRect(0, 0, W, H);
+  // stars
+  const starA = Math.max(nightness, ['meteor', 'bloodmoon', 'aurora'].includes(e.biome) ? 1 : 0);
+  if (starA > 0.02) for (const st of stars) { cx.fillStyle = `rgba(255,255,255,${starA * (0.5 + 0.5 * Math.sin(t * 2 + st.p))})`; cx.fillRect(st.x * W, st.y * H, st.r, st.r); }
+  // sun / moon
+  const bx = W * 0.8, by = H * 0.14;
+  if (e.biome === 'bloodmoon') { drawDot(cx, bx, by, 90, '#ff2a2a', 0.5); cx.fillStyle = '#c2141e'; cx.beginPath(); cx.arc(bx, by, 30, 0, TAU); cx.fill(); }
+  else if (!['drizzle', 'static'].includes(e.biome)) {
+    if (nightness < 0.5 && e.biome !== 'meteor' && e.biome !== 'aurora') { drawDot(cx, bx, by, 80, '#fff3b0', 0.6 * (1 - nightness * 2)); cx.fillStyle = `rgba(255,248,210,${1 - nightness * 2})`; cx.beginPath(); cx.arc(bx, by, 22, 0, TAU); cx.fill(); }
+    else { drawDot(cx, bx, by, 60, '#dfe6ff', 0.3); cx.fillStyle = '#e8ecff'; cx.beginPath(); cx.arc(bx, by, 18, 0, TAU); cx.fill(); cx.fillStyle = 'rgba(150,160,200,0.35)'; for (const [mx, my, mr] of [[-6, -4, 4], [5, 3, 5], [-2, 8, 3]]) { cx.beginPath(); cx.arc(bx + mx, by + my, mr, 0, TAU); cx.fill(); } }
+  }
+  // aurora bands
+  if (e.biome === 'aurora') {
+    cx.save(); cx.globalCompositeOperation = 'lighter';
+    for (let b = 0; b < 3; b++) {
+      cx.beginPath();
+      for (let i = 0; i <= 40; i++) { const xx = i / 40 * W, yy = H * (0.12 + b * 0.07) + Math.sin(i * 0.3 + t * 0.6 + b) * 25; i ? cx.lineTo(xx, yy) : cx.moveTo(xx, yy); }
+      cx.lineTo(W, H * 0.6); cx.lineTo(0, H * 0.6); cx.closePath();
+      const ag = cx.createLinearGradient(0, H * 0.1, 0, H * 0.6); ag.addColorStop(0, hsl(140 + b * 60 + Math.sin(t * 0.3) * 30, 100, 60, 0.28)); ag.addColorStop(1, 'rgba(0,0,0,0)');
+      cx.fillStyle = ag; cx.fill();
+    }
+    cx.restore();
+  }
+  // hills
+  const gc = mix(GROUND[e.biome], '#05070f', nightness * (e.biome === 'frost' ? 0.6 : 0.5));
+  cx.fillStyle = mix(gc, top, 0.35); cx.beginPath(); cx.moveTo(0, H);
+  for (let i = 0; i <= 20; i++) cx.lineTo(i / 20 * W, H * 0.64 + Math.sin(i * 0.9 + 1) * 18 + Math.sin(i * 2.1) * 8); cx.lineTo(W, H); cx.fill();
+  cx.fillStyle = gc; cx.beginPath(); cx.moveTo(0, H);
+  const gy = avatarY + 58 * avatarS;
+  for (let i = 0; i <= 20; i++) cx.lineTo(i / 20 * W, gy - 6 + Math.sin(i * 0.7) * 10); cx.lineTo(W, H); cx.fill();
+  // weather particles
+  const spawn = { drizzle: 14, frost: 3, dune: 9, gale: 3, meteor: 0.25, static: 5, bloodmoon: 0.6, aurora: 0.6, clear: e.night ? 0.3 : 0 }[e.biome] * (W / 400);
+  let acc = spawn * dt * 60;
+  while (acc > 0 && weather.length < 300) {
+    if (Math.random() < acc) {
+      const b = e.biome;
+      if (b === 'drizzle') weather.push({ k: 'rain', x: rand(-50, W + 50), y: -20, vx: -60, vy: rand(700, 900), l: 2 });
+      else if (b === 'frost') weather.push({ k: 'snow', x: rand(0, W), y: -10, vx: rand(-15, 15), vy: rand(30, 70), r: rand(1.2, 3), l: 15 });
+      else if (b === 'dune') weather.push({ k: 'sand', x: -20, y: rand(0, H), vx: rand(300, 600), vy: rand(-20, 30), r: rand(1, 2.5), l: 4 });
+      else if (b === 'gale') weather.push({ k: 'wind', x: -150, y: rand(0, H * 0.8), vx: rand(500, 800), vy: 0, len: rand(60, 160), l: 3 });
+      else if (b === 'meteor') weather.push({ k: 'met', x: rand(W * 0.2, W * 1.2), y: rand(-40, H * 0.2), vx: -rand(400, 700), vy: rand(300, 500), l: 2 });
+      else if (b === 'static') weather.push({ k: 'glitch', x: 0, y: rand(0, H), w: W, h: rand(1, 6), l: rand(0.05, 0.2) });
+      else weather.push({ k: 'mote', x: rand(0, W), y: rand(H * 0.3, H), vx: rand(-10, 10), vy: rand(-20, -5), l: rand(3, 6), c: b === 'bloodmoon' ? '#ff5252' : b === 'aurora' ? '#69f0ae' : '#d4ff4f' });
+    }
+    acc--;
+  }
+  cx.save();
+  for (let i = weather.length - 1; i >= 0; i--) {
+    const p = weather[i];
+    p.l -= dt; if (p.l <= 0 || p.y > H + 30 || p.x > W + 200) { weather.splice(i, 1); continue; }
+    if (p.vx !== undefined) { p.x += p.vx * dt; p.y += p.vy * dt; }
+    if (p.k === 'rain') { cx.strokeStyle = 'rgba(180,200,255,0.45)'; cx.lineWidth = 1; cx.beginPath(); cx.moveTo(p.x, p.y); cx.lineTo(p.x - p.vx * 0.02, p.y - p.vy * 0.02); cx.stroke(); }
+    else if (p.k === 'snow') { p.x += Math.sin(t + p.y * 0.02) * 0.4; cx.fillStyle = 'rgba(255,255,255,0.85)'; cx.beginPath(); cx.arc(p.x, p.y, p.r, 0, TAU); cx.fill(); }
+    else if (p.k === 'sand') { cx.fillStyle = 'rgba(240,200,140,0.6)'; cx.fillRect(p.x, p.y, p.r * 3, p.r); }
+    else if (p.k === 'wind') { cx.strokeStyle = 'rgba(255,255,255,0.35)'; cx.lineWidth = 1.5; cx.beginPath(); cx.moveTo(p.x, p.y); cx.quadraticCurveTo(p.x + p.len / 2, p.y - 8, p.x + p.len, p.y); cx.stroke(); }
+    else if (p.k === 'met') { const mg = cx.createLinearGradient(p.x, p.y, p.x - p.vx * 0.12, p.y - p.vy * 0.12); mg.addColorStop(0, 'rgba(255,230,180,1)'); mg.addColorStop(1, 'rgba(255,120,60,0)'); cx.strokeStyle = mg; cx.lineWidth = 3; cx.beginPath(); cx.moveTo(p.x, p.y); cx.lineTo(p.x - p.vx * 0.12, p.y - p.vy * 0.12); cx.stroke(); }
+    else if (p.k === 'glitch') { cx.fillStyle = Math.random() < .5 ? 'rgba(0,255,120,0.15)' : 'rgba(255,0,200,0.12)'; cx.fillRect(rand(-30, 0), p.y, p.w, p.h); }
+    else if (p.k === 'mote') { drawDot(cx, p.x, p.y, 4, p.c, Math.min(1, p.l) * 0.7); }
+  }
+  cx.restore();
+  if (e.biome === 'dune') { cx.fillStyle = 'rgba(210,160,90,0.18)'; cx.fillRect(0, 0, W, H); }
+  if (e.biome === 'static' && Math.random() < 0.05) { cx.fillStyle = 'rgba(255,255,255,0.05)'; cx.fillRect(0, 0, W, H); }
+}
+
+/* ----------------------------- MAIN LOOP --------------------------- */
+const mainPS = newPS(320);
+let prevPS = newPS(200), prevAura = null;
+let last = performance.now(), T = 0, uiTick = 0, saveTick = 0;
+let cut = null;
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now; T += dt;
+  const e = env();
+  // tick buffs
+  for (const k in state.buffs) if (state.buffs[k] > 0) state.buffs[k] = Math.max(0, state.buffs[k] - dt);
+  state.play += dt;
+
+  cx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  drawBackground(T, dt, e);
+  const a = AURA_BY[state.equipped];
+  drawAuraBack(cx, a, W / 2, avatarY, avatarS, T, mainPS, dt);
+  drawAvatar(cx, a, W / 2, avatarY, avatarS, T);
+  drawAuraFront(cx, a, W / 2, avatarY, avatarS, mainPS, dt);
+
+  if (prevAura && !$('modal').classList.contains('hidden')) {
+    const pc = $('prevCanvas'); if (pc) {
+      const p = pc.getContext('2d'); const pw = pc.width, ph = pc.height;
+      p.setTransform(1, 0, 0, 1, 0, 0); p.clearRect(0, 0, pw, ph);
+      const sc = pw / 220 * 0.75;
+      drawAuraBack(p, prevAura, pw / 2, ph * 0.52, sc, T, prevPS, dt);
+      drawAvatar(p, prevAura, pw / 2, ph * 0.52, sc, T);
+      drawAuraFront(p, prevAura, pw / 2, ph * 0.52, sc, prevPS, dt);
+    }
+  }
+  if (cut) drawCut(now, dt);
+
+  uiTick -= dt; if (uiTick <= 0) { uiTick = 0.25; updateHUD(e); }
+  saveTick -= dt; if (saveTick <= 0) { saveTick = 5; checkTitles(); save(); }
+  requestAnimationFrame(frame);
+}
+
+/* ------------------------------- HUD ------------------------------- */
+let lastBiome = null;
+function updateHUD(e = env()) {
+  $('coins').textContent = short(state.coins);
+  const charged = (state.sinceCharge + 1) >= chargeEvery();
+  $('luck').textContent = luckNow(charged, state.wish > 0).toFixed(2).replace(/\.00$/, '') + '×';
+  const b = BIOMES[e.biome];
+  $('biomeIcon').textContent = e.biome === 'clear' ? (e.night ? '🌙' : '☀️') : b.icon;
+  $('biomeName').textContent = e.biome === 'clear' ? (e.night ? 'Clear Night' : 'Clear Skies') : b.name;
+  const s = Math.ceil(e.left / 1000);
+  let tx = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  if (state.up.vane) tx += ' → ' + BIOMES[e.next].icon;
+  $('biomeTime').textContent = forcedBiome ? 'test' : tx;
+  if (lastBiome && lastBiome !== e.biome && e.biome !== 'clear') toast(`${b.icon} The weather turned to <b>${b.name}</b>! ${b.luck > 1 ? `(${b.luck}× luck)` : ''}`);
+  lastBiome = e.biome;
+  // buffs
+  const parts = [];
+  for (const p of POTIONS) if (!p.charge && state.buffs[p.id] > 0) { const r = Math.ceil(state.buffs[p.id]); parts.push(`<span class="buff">${p.icon} ${Math.floor(r / 60)}:${String(r % 60).padStart(2, '0')}</span>`); }
+  if (state.wish > 0) parts.push(`<span class="buff">🌠 Wish ×${state.wish}</span>`);
+  if (b.luck > 1) parts.push(`<span class="buff">${b.icon} ${b.luck}× luck</span>`);
+  const bh = parts.join(''); if ($('buffs').innerHTML !== bh) $('buffs').innerHTML = bh;
+  const left = chargeEvery() - state.sinceCharge - 1;
+  $('chargeTxt').textContent = left <= 0 ? `⚡ charged roll ×${chargeMult()} luck!` : `charged roll in ${left}`;
+  $('rollBtn').classList.toggle('charged', left <= 0);
+  // nameplate
+  const tt = TITLE_BY[state.title] || TITLES[0];
+  $('ptitle').textContent = tt.n; $('ptitle').style.color = tt.c;
+  $('pname').textContent = state.name;
+  const a = AURA_BY[state.equipped];
+  $('paura').textContent = `${a.name} · 1 in ${short(a.rarity)}`; $('paura').style.color = TIERS[a.tier].color;
+  $('autoBtn').classList.toggle('on', auto);
+}
+
+function toast(html) {
+  const d = document.createElement('div'); d.className = 'toast'; d.innerHTML = html;
+  $('toasts').appendChild(d); setTimeout(() => d.remove(), 3300);
+  while ($('toasts').children.length > 2) $('toasts').firstChild.remove();
+}
+const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+/* ------------------------------ ROLLING ---------------------------- */
+let rolling = false, auto = false;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function doRoll() {
+  if (rolling || cut) return;
+  rolling = true; ac();
+  $('rollBtn').classList.add('busy'); $('equipNow').classList.add('hidden');
+  const e = env();
+  const charged = (state.sinceCharge + 1) >= chargeEvery();
+  const wish = state.wish > 0;
+  const luck = luckNow(charged, wish);
+  const res = rollAura(luck, e);
+  state.rolls++;
+  state.sinceCharge = charged ? 0 : state.sinceCharge + 1;
+  if (wish) state.wish--;
+
+  // spin
+  const dur = Math.max(260, 1500 / speedNow());
+  const steps = Math.max(4, Math.round(dur / 110));
+  const nameEl = $('rollName'), subEl = $('rollSub');
+  subEl.textContent = charged ? '⚡ charged roll' : (wish ? '🌠 wish roll' : '');
+  for (let i = 0; i < steps; i++) {
+    const fake = rollAura(1 + Math.random() * Math.max(1, luck) * (i / steps) * 3, e);
+    nameEl.textContent = fake.name; nameEl.style.color = TIERS[fake.tier].color;
+    sfx.tick();
+    await sleep(dur / steps * (0.5 + i / steps));
+  }
+  if (res.rarity >= state.set.cut) await cutscene(res);
+
+  // reward
+  const isNew = !state.inv[res.name];
+  state.inv[res.name] = (state.inv[res.name] || 0) + 1;
+  const c = coinsFor(res); state.coins += c; state.coinsEarned += c;
+  if (!state.best || res.rarity > AURA_BY[state.best].rarity) state.best = res.name;
+  const cur = AURA_BY[state.equipped];
+  let equipped = false;
+  if (state.set.autoEq && res.rarity > cur.rarity) { equip(res.name, true); equipped = true; }
+  nameEl.textContent = res.name; nameEl.style.color = TIERS[res.tier].color;
+  nameEl.classList.remove('pop'); void nameEl.offsetWidth; nameEl.classList.add('pop');
+  subEl.innerHTML = `1 in ${fmt(res.rarity)} · ${TIERS[res.tier].name} · +${short(c)} 🪙${isNew ? '<span class="new">NEW</span>' : ''}`;
+  if (!equipped && res.name !== state.equipped && res.rarity >= cur.rarity * 0.01 && res.tier >= 1) {
+    const b = $('equipNow'); b.classList.remove('hidden'); b.textContent = 'Equip ' + res.name; b.onclick = () => { equip(res.name); b.classList.add('hidden'); };
+  }
+  if (res.rarity < state.set.cut) sfx.reveal(res.tier);
+  if (isNew && res.tier >= 2) toast(`✨ New aura discovered: <b style="color:${TIERS[res.tier].color}">${esc(res.name)}</b>`);
+  if (res.tier >= 3) vib(res.tier >= 5 ? [60, 40, 120] : 40);
+  checkTitles(); updateHUD(); save();
+  if (!$('sheet').classList.contains('hidden') && curTab === 'index') renderTab('index', true);
+  $('rollBtn').classList.remove('busy');
+  rolling = false;
+  if (auto) setTimeout(() => { if (auto) doRoll(); }, 160);
+}
+function equip(name, quiet) {
+  state.equipped = name; mainPS.parts.length = 0;
+  if (!quiet) sfx.buy();
+  updateHUD(); save();
+}
+
+/* ----------------------------- CUTSCENE ---------------------------- */
+function cutscene(a) {
+  return new Promise(resolve => {
+    const dur = [800, 1000, 1400, 2200, 3000, 3800, 4600, 5400, 6500][a.tier];
+    cut = { a, start: performance.now(), dur, resolve, parts: [], shown: false, boomed: false };
+    $('cut').classList.remove('hidden'); $('cutText').classList.remove('show');
+    $('cutTier').textContent = TIERS[a.tier].name; $('cutTier').style.color = TIERS[a.tier].color;
+    $('cutName').textContent = a.name;
+    $('cutName').style.background = `linear-gradient(90deg, ${a.c2}, #ffffff 50%, ${a.c2})`;
+    $('cutName').style.webkitBackgroundClip = 'text'; $('cutName').style.backgroundClip = 'text'; $('cutName').style.color = 'transparent';
+    $('cutOdds').textContent = `1 in ${fmt(a.rarity)}`;
+    sfx.rise(dur * 0.42 / 1000);
+  });
+}
+function endCut() {
+  if (!cut) return;
+  if (!cut.boomed) { sfx.boom(cut.a.tier); }
+  const r = cut.resolve; cut = null;
+  $('cut').classList.add('hidden'); $('cut').style.transform = '';
+  r();
+}
+$('cut').addEventListener('pointerdown', () => {
+  if (!cut) return;
+  const p = (performance.now() - cut.start) / cut.dur;
+  if (p < 0.42) { cut.start = performance.now() - cut.dur * 0.42; } else endCut();
+});
+function drawCut(now, dt) {
+  const c = cut, a = c.a, p = (now - c.start) / c.dur;
+  if (p >= 1) { endCut(); return; }
+  const X = W / 2, Y = H / 2, ctx = fx, M = Math.max(W, H);
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  const fadeIn = Math.min(1, p / 0.12), fadeOut = p > 0.9 ? 1 - (p - 0.9) / 0.1 : 1;
+  ctx.fillStyle = `rgba(2,3,10,${0.88 * fadeIn * fadeOut})`; ctx.fillRect(0, 0, W, H);
+  const col1 = a.c1 === '#000000' || a.c1 === '#000010' || a.c1 === '#000033' ? a.c2 : a.c1;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = fadeOut;
+  const BREAK = 0.42;
+  if (p < BREAK) {
+    const q = p / BREAK;
+    // converging particles
+    const n = 3 + a.tier * 2;
+    for (let i = 0; i < n; i++) { const an = rand(0, TAU), r = M * 0.7; c.parts.push({ x: X + Math.cos(an) * r, y: Y + Math.sin(an) * r, tx: X, ty: Y, l: rand(0.3, 0.6), col: Math.random() < .5 ? col1 : a.c2, in: 1 }); }
+    drawDot(ctx, X, Y, 40 + q * 120 * (1 + a.tier * 0.15), col1, 0.25 + q * 0.6);
+    ctx.lineWidth = 3;
+    for (let i = 0; i < 3; i++) { ctx.strokeStyle = rgba(i % 2 ? a.c2 : col1, 0.7 * q); ctx.beginPath(); ctx.arc(X, Y, (1 - q) * M * 0.5 * (1 + i * 0.25) + 20, 0, TAU); ctx.stroke(); }
+    if (a.tier >= 5) $('cut').style.transform = `translate(${rand(-1, 1) * q * a.tier}px,${rand(-1, 1) * q * a.tier}px)`;
+  } else {
+    if (!c.boomed) {
+      c.boomed = true; sfx.boom(a.tier); vib(a.tier >= 5 ? [100, 50, 200] : 80);
+      const n = 60 + a.tier * 30;
+      for (let i = 0; i < n; i++) { const an = rand(0, TAU), v = rand(150, 700) * (1 + a.tier * 0.1); c.parts.push({ x: X, y: Y, vx: Math.cos(an) * v, vy: Math.sin(an) * v, l: rand(0.8, 2), col: Math.random() < .5 ? col1 : a.c2, sz: rand(3, 8) }); }
+    }
+    if (!c.shown && p > BREAK + 0.03) { c.shown = true; $('cutText').classList.add('show'); }
+    const q = (p - BREAK) / (1 - BREAK);
+    // flash
+    if (q < 0.15) { ctx.fillStyle = `rgba(255,255,255,${(1 - q / 0.15) * 0.9})`; ctx.fillRect(0, 0, W, H); }
+    // rays
+    const rc = a.tier >= 7 ? null : col1;
+    for (let i = 0; i < 10 + a.tier * 2; i++) {
+      const an = T * 0.3 + i * TAU / (10 + a.tier * 2);
+      const g = ctx.createRadialGradient(X, Y, 0, X, Y, M * 0.8);
+      const cc = rc ? rgba(i % 2 ? a.c2 : rc, 0.28) : hsl((T * 80 + i * 30) % 360, 100, 65, 0.3);
+      g.addColorStop(0, cc); g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(X, Y); ctx.arc(X, Y, M * 0.8, an - 0.06, an + 0.06); ctx.closePath(); ctx.fill();
+    }
+    // shockwaves
+    ctx.lineWidth = 4;
+    for (let i = 0; i < 1 + Math.floor(a.tier / 2); i++) { const qq = (q * 1.6 - i * 0.18); if (qq <= 0 || qq > 1) continue; ctx.strokeStyle = rgba(i % 2 ? a.c2 : col1, (1 - qq) * 0.9); ctx.beginPath(); ctx.arc(X, Y, qq * M * 0.8, 0, TAU); ctx.stroke(); }
+    drawDot(ctx, X, Y, 160 + Math.sin(T * 3) * 15, col1, 0.45);
+    if (a.tier >= 5) $('cut').style.transform = q < 0.3 ? `translate(${rand(-1, 1) * (0.3 - q) * a.tier * 10}px,${rand(-1, 1) * (0.3 - q) * a.tier * 10}px)` : '';
+    // sparkles drifting
+    if (Math.random() < 0.6) { const an = rand(0, TAU), r = rand(60, M * 0.5); c.parts.push({ x: X + Math.cos(an) * r, y: Y + Math.sin(an) * r, vx: 0, vy: -20, l: 1, col: a.c2, sz: 3 }); }
+  }
+  for (let i = c.parts.length - 1; i >= 0; i--) {
+    const q = c.parts[i]; q.l -= dt;
+    if (q.l <= 0) { c.parts.splice(i, 1); continue; }
+    if (q.in) { q.x += (q.tx - q.x) * Math.min(1, dt * 5); q.y += (q.ty - q.y) * Math.min(1, dt * 5); drawDot(ctx, q.x, q.y, 6, q.col, 0.9); }
+    else { q.vx *= 0.96; q.vy *= 0.96; q.x += q.vx * dt; q.y += q.vy * dt; drawDot(ctx, q.x, q.y, q.sz * 2, q.col, Math.min(1, q.l)); }
+  }
+  ctx.restore();
+}
+
+/* ------------------------------ TITLES ----------------------------- */
+function checkTitles() {
+  for (const t of TITLES) if (!state.titles[t.n] && t.f()) {
+    state.titles[t.n] = 1;
+    toast(`🏷️ Title unlocked: <b style="color:${t.c}">${t.n}</b>`);
+    if (!$('sheet').classList.contains('hidden') && curTab === 'titles') renderTab('titles', true);
+  }
+}
+
+/* ------------------------------ PANELS ----------------------------- */
+let curTab = 'roll', idxFilter = -1;
+document.querySelectorAll('#tabs button').forEach(b => b.addEventListener('click', () => openTab(b.dataset.tab)));
+$('sheetClose').onclick = () => openTab('roll');
+function openTab(tab) {
+  curTab = tab;
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('act', b.dataset.tab === tab));
+  if (tab === 'roll') { $('sheet').classList.add('hidden'); return; }
+  $('sheet').classList.remove('hidden');
+  renderTab(tab);
+}
+function renderTab(tab, keepScroll) {
+  const body = $('sheetBody'), sc = body.scrollTop;
+  $('sheetTitle').textContent = { index: '📖 Aura Index', titles: '🏷️ Titles', shop: '🛒 Shop', stats: '⚙️ Stats & Settings' }[tab];
+  body.innerHTML = ({ index: htmlIndex, titles: htmlTitles, shop: htmlShop, stats: htmlStats })[tab]();
+  if (keepScroll) body.scrollTop = sc; else body.scrollTop = 0;
+}
+function orbStyle(a) {
+  const c1 = a.c1, c2 = a.c2;
+  return `background:radial-gradient(circle at 35% 35%, ${c2}, ${c1} 60%, ${mix(c1, '#000000', 0.5)});box-shadow:0 0 ${6 + a.tier * 2}px ${rgba(c1 === '#000000' ? c2 : c1, 0.7)}`;
+}
+function htmlIndex() {
+  const found = discovered();
+  let h = `<div class="prog">Discovered <b>${found}</b> / ${AURAS.length} auras · tap one to preview or equip</div><div class="filters">`;
+  h += `<button data-f="-1" class="${idxFilter === -1 ? 'act' : ''}" onclick="idxFilter=-1;renderTab('index',1)">All</button>`;
+  h += `<button data-f="-2" class="${idxFilter === -2 ? 'act' : ''}" onclick="idxFilter=-2;renderTab('index',1)">Owned</button>`;
+  TIERS.forEach((t, i) => h += `<button class="${idxFilter === i ? 'act' : ''}" style="color:${t.color}" onclick="idxFilter=${i};renderTab('index',1)">${t.name}</button>`);
+  h += `<button class="${idxFilter === -3 ? 'act' : ''}" onclick="idxFilter=-3;renderTab('index',1)">Weather</button></div>`;
+  let lastTier = -1;
+  for (const a of AURAS) {
+    const own = state.inv[a.name] || 0;
+    if (idxFilter >= 0 && a.tier !== idxFilter) continue;
+    if (idxFilter === -2 && !own) continue;
+    if (idxFilter === -3 && !a.cond) continue;
+    if (a.tier !== lastTier) {
+      if (lastTier !== -1) h += '</div>';
+      const tc = AURAS.filter(x => x.tier === a.tier), to = tc.filter(x => state.inv[x.name]).length;
+      h += `<div class="tierHead" style="color:${TIERS[a.tier].color}">${TIERS[a.tier].name} <span style="opacity:.6">${to}/${tc.length}</span></div><div class="grid">`;
+      lastTier = a.tier;
+    }
+    const cond = a.cond ? `<div class="ct">${COND_LABEL[a.cond]}</div>` : '';
+    if (own) h += `<button class="card ${state.equipped === a.name ? 'eq' : ''}" onclick="preview('${a.name.replace(/'/g, "\\'")}')"><div class="orb" style="${orbStyle(a)}"></div><div><div class="nm" style="color:${TIERS[a.tier].color}">${esc(a.name)}</div><div class="rr">1 in ${short(a.rarity)} · ×${short(own)}</div>${cond}</div></button>`;
+    else h += `<div class="card lock"><div class="orb" style="background:#222842;border:1px dashed rgba(255,255,255,.25)"></div><div><div class="nm">???</div><div class="rr">1 in ${short(a.rarity)}</div>${cond}</div></div>`;
+  }
+  if (lastTier !== -1) h += '</div>'; else h += '<p style="opacity:.6">Nothing here yet — keep rolling!</p>';
+  return h;
+}
+function preview(name) {
+  const a = AURA_BY[name]; prevAura = a; prevPS = newPS(200);
+  const own = state.inv[name] || 0;
+  $('modalBox').innerHTML = `<canvas id="prevCanvas" width="440" height="440"></canvas>
+    <div style="font-size:12px;font-weight:900;letter-spacing:.2em;margin-top:10px;color:${TIERS[a.tier].color}">${TIERS[a.tier].name.toUpperCase()}</div>
+    <h3 style="color:${TIERS[a.tier].color}">${esc(a.name)}</h3>
+    <p>1 in ${fmt(a.rarity)}${a.cond ? '<br>' + COND_LABEL[a.cond] : ''}<br>Owned: ×${fmt(own)}</p>
+    <div class="mbtns"><button onclick="closeModal()">Close</button>${state.equipped === name ? '<button class="pri" disabled>Equipped</button>' : `<button class="pri" onclick="equip('${name.replace(/'/g, "\\'")}');closeModal();renderTab('index',1)">Equip</button>`}</div>`;
+  $('modal').classList.remove('hidden');
+}
+function closeModal() { $('modal').classList.add('hidden'); prevAura = null; }
+$('modal').addEventListener('click', e => { if (e.target.id === 'modal') closeModal(); });
+
+function htmlTitles() {
+  const n = Object.keys(state.titles).length;
+  let h = `<div class="prog">Unlocked <b>${n}</b> / ${TITLES.length} titles · your title shows above your name</div><div class="list">`;
+  for (const t of TITLES) {
+    const have = state.titles[t.n];
+    h += `<div class="item" style="${have ? '' : 'opacity:.5'}"><div class="ic">${have ? '🏷️' : '🔒'}</div><div class="tx"><b style="color:${have ? t.c : '#aaa'}">${t.n}</b><small>${t.d}</small></div>${have ? (state.title === t.n ? '<button class="buy" disabled>Worn</button>' : `<button class="buy alt" onclick="state.title='${t.n}';save();updateHUD();renderTab('titles',1)">Wear</button>`) : ''}</div>`;
+  }
+  return h + '</div>';
+}
+function htmlShop() {
+  let h = `<div class="prog">You have <b style="color:#ffd76a">🪙 ${fmt(state.coins)}</b> · rarer auras pay out more coins</div><div class="sec">Potions</div><div class="list">`;
+  for (const p of POTIONS) {
+    const active = p.charge ? (state.wish ? ` · ${state.wish} stored` : '') : (state.buffs[p.id] > 0 ? ` · ${Math.ceil(state.buffs[p.id])}s left` : '');
+    h += `<div class="item"><div class="ic">${p.icon}</div><div class="tx"><b>${p.name}</b><small>${p.d}${p.charge ? '' : ' (stacks time)'}${active}</small></div><button class="buy" ${state.coins < p.cost ? 'disabled' : ''} onclick="buyPotion('${p.id}')">🪙 ${short(p.cost)}</button></div>`;
+  }
+  h += `</div><div class="sec">Upgrades</div><div class="list">`;
+  for (const u of UPGRADES) {
+    const l = state.up[u.id], maxed = l >= u.max, cost = u.cost(l);
+    h += `<div class="item"><div class="ic">${u.icon}</div><div class="tx"><b>${u.name} <span style="opacity:.6;font-size:12px">${u.max > 1 ? `Lv ${l}/${u.max}` : ''}</span></b><small>${u.d(l)}</small></div>${maxed ? '<button class="buy" disabled>MAX</button>' : `<button class="buy" ${state.coins < cost ? 'disabled' : ''} onclick="buyUp('${u.id}')">🪙 ${short(cost)}</button>`}</div>`;
+  }
+  return h + '</div>';
+}
+function buyPotion(id) {
+  const p = POTIONS.find(x => x.id === id);
+  if (state.coins < p.cost) return;
+  state.coins -= p.cost; state.potions++;
+  if (p.charge) state.wish++; else state.buffs[id] += p.dur;
+  sfx.buy(); toast(`${p.icon} ${p.name} activated!`); checkTitles(); updateHUD(); save(); renderTab('shop', 1);
+}
+function buyUp(id) {
+  const u = UPGRADES.find(x => x.id === id), l = state.up[id];
+  if (l >= u.max || state.coins < u.cost(l)) return;
+  state.coins -= u.cost(l); state.up[id]++;
+  sfx.buy(); toast(`${u.icon} ${u.name} upgraded!`); updateHUD(); save(); renderTab('shop', 1);
+}
+function htmlStats() {
+  const best = state.best ? AURA_BY[state.best] : null;
+  const pt = Math.floor(state.play);
+  let h = `<div class="sec">Stats</div>`;
+  const rows = [
+    ['Total rolls', fmt(state.rolls)], ['Auras discovered', `${discovered()} / ${AURAS.length}`], ['Titles', `${Object.keys(state.titles).length} / ${TITLES.length}`],
+    ['Rarest roll', best ? `<span style="color:${TIERS[best.tier].color}">${esc(best.name)} (1 in ${short(best.rarity)})</span>` : '—'],
+    ['Coins earned', fmt(state.coinsEarned)], ['Potions brewed', fmt(state.potions)],
+    ['Luck right now', luckNow(false, false).toFixed(2) + '×'], ['Roll speed', speedNow().toFixed(2) + '×'],
+    ['Play time', `${Math.floor(pt / 3600)}h ${Math.floor(pt / 60) % 60}m`],
+  ];
+  for (const [k, v] of rows) h += `<div class="stat"><span>${k}</span><span>${v}</span></div>`;
+  h += `<div class="sec">Owned by tier</div>`;
+  TIERS.forEach((t, i) => { const all = AURAS.filter(a => a.tier === i); h += `<div class="stat"><span style="color:${t.color}">${t.name}</span><span>${all.filter(a => state.inv[a.name]).length} / ${all.length}</span></div>`; });
+  h += `<div class="sec">Settings</div>
+  <div class="set"><span>Your name</span><input maxlength="16" value="${esc(state.name)}" onchange="state.name=this.value.trim()||'Wanderer';save();updateHUD()"></div>
+  <div class="set"><span>Sound</span><button class="tog ${state.set.sound ? 'on' : ''}" onclick="state.set.sound^=1;save();renderTab('stats',1)"></button></div>
+  <div class="set"><span>Vibration</span><button class="tog ${state.set.vib ? 'on' : ''}" onclick="state.set.vib^=1;save();renderTab('stats',1)"></button></div>
+  <div class="set"><span>Auto-equip rarer auras</span><button class="tog ${state.set.autoEq ? 'on' : ''}" onclick="state.set.autoEq^=1;save();renderTab('stats',1)"></button></div>
+  <div class="set"><span>Cutscenes from</span><select onchange="state.set.cut=+this.value;save()">${TIERS.slice(1).map(t => `<option value="${t.min}" ${state.set.cut === t.min ? 'selected' : ''}>${t.name}+ (1 in ${short(t.min)})</option>`).join('')}<option value="1e99" ${state.set.cut >= 1e99 ? 'selected' : ''}>Never</option></select></div>
+  <div class="sec">How it works</div>
+  <p style="font-size:13px;opacity:.8;line-height:1.5;margin:0 2px">Each roll checks every aura from rarest to most common. An aura that is "1 in N" wins with a chance of <b>luck ÷ N</b>. More luck means rarer auras come up more often. Weather changes every 2½ minutes, and some auras only appear in certain weather or at certain times of day. Day and night each last 4 minutes. Every ${chargeEvery()}th roll is a charged roll with bonus luck. Rare rolls earn coins. Spend them on potions and upgrades.</p>
+  <button class="danger" onclick="if(confirm('Erase all progress? This cannot be undone.')){localStorage.removeItem(SAVE_KEY);location.reload()}">Reset all progress</button>
+  <p style="font-size:11px;opacity:.4;text-align:center;margin-top:16px">Luckspire · ${AURAS.length} auras · ${TITLES.length} titles</p>`;
+  return h;
+}
+
+$('biomeChip').onclick = () => {
+  const e = env(), b = BIOMES[e.biome];
+  const ex = AURAS.filter(a => a.cond === e.biome);
+  let h = `<div style="font-size:54px">${e.biome === 'clear' ? (e.night ? '🌙' : '☀️') : b.icon}</div><h3>${e.biome === 'clear' ? (e.night ? 'Clear Night' : 'Clear Skies') : b.name}</h3>
+  <p>${b.luck > 1 ? `<b style="color:#9dffb1">${b.luck}× luck</b> while this lasts.<br>` : ''}${ex.length ? `${ex.length} auras can only be rolled in this weather.` : 'No special weather auras right now.'}<br>It is currently <b>${e.night ? 'night 🌙' : 'day ☀️'}</b>.</p>
+  <p style="font-size:12px;opacity:.7">Every weather type: ${Object.values(BIOMES).map(x => x.icon + ' ' + x.name).join(' · ')}</p>
+  ${state.up.vane ? `<p>🧭 Next: <b>${BIOMES[e.next].icon} ${BIOMES[e.next].name}</b></p>` : '<p style="font-size:12px;opacity:.6">Buy a Weather Vane in the shop to see the next weather.</p>'}
+  <div class="mbtns"><button class="pri" onclick="closeModal()">OK</button></div>`;
+  $('modalBox').innerHTML = h; $('modal').classList.remove('hidden');
+};
+
+/* ------------------------------ INPUT ------------------------------ */
+$('rollBtn').addEventListener('click', () => doRoll());
+$('autoBtn').addEventListener('click', () => { auto = !auto; ac(); updateHUD(); if (auto) doRoll(); });
+$('potBtn').addEventListener('click', () => openTab('shop'));
+document.addEventListener('keydown', e => { if (e.code === 'Space' && !e.target.matches('input')) { e.preventDefault(); doRoll(); } });
+document.addEventListener('dblclick', e => e.preventDefault());
+window.addEventListener('resize', resize);
+document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
+window.addEventListener('pagehide', save);
+
+/* ------------------------------- START ----------------------------- */
+resize();
+$('rollName').textContent = 'Tap ROLL'; $('rollName').style.color = '#fff';
+$('rollSub').textContent = `${AURAS.length} auras to discover`;
+checkTitles(); updateHUD();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
